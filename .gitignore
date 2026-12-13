@@ -1,4 +1,6 @@
 .venv/
+.venv314/
+.tooling/
 venv/
 node_modules/
 dist/
@@ -15,3 +17,18 @@ desktop/backend-dist/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
 desktop/*.spec
+mobile/.dart_tool/
+mobile/.web-build/
+mobile/.packages
+mobile/build/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/Flutter/ephemeral/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Runner.xcodeproj/xcuserdata/
+.validation-mobile-*/

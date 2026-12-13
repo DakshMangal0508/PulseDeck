@@ -1,64 +1,78 @@
-﻿# PulseDeck UI Blueprint
+﻿# PulseDeck interface blueprint
 
-## Reference direction
+## Product model
 
-Build PulseDeck as a compact, touch-first control deck. Use profile-based action grids and keep frequently used controls in stable locations. Elgato Stream Deck is a useful reference for organizing actions into profiles, layouts, and pages: [Elgato Stream Deck software](https://www.elgato.com/us/en/s/stream-deck-app). The open-source [sDeck project](https://github.com/itsiurisilva/sDeck) is closer to PulseDeck's phone/tablet use case, with local desktop controls, profiles, and volume controls.
+The Windows companion is the deck editor and the phone's live preview. The paired phone is the control surface. Keep settings and layout changes PC-owned and sync them to the phone.
 
-These are interaction and layout references; the blueprint below is tailored to PulseDeck.
+The phone runs in landscape only. Its dashboard is built on a fixed 12 by 6 grid. The phone has no layout editor.
 
-## Full-screen layout
+## Windows editor
 
-```text
-+------------------------------------------------------------------+
-| PULSEDECK                Host status       Device / view controls |
-+------------------------------------------------------------------+
-| Connection state and host token                                  |
-+------------------------------------------------------------------+
-| Profiles: Gaming | Lightroom | Dev & Code                        |
-+----------------------+----------------+--------------------------+
-| MEDIA + AUDIO        | LOCAL TIME     | SHORTCUTS + APPS + DISCORD|
-|                      |                |                          |
-| Track + transport    | Time           | Compact touch pads      |
-| Active app sessions  | Date           | 3 columns in landscape  |
-| Master output        |                | 2 columns in portrait   |
-+----------------------+----------------+--------------------------+
-```
+~~~text
++--------------------------------------------------------------------------------+
+| PulseDeck · connection state       Connect · Integrations · Revert · Save · □ X |
++--------------------------------------------------------------------------------+
+| Workspaces: Windows | Gaming | Lightroom | Dev & Code                          |
++----------------------+---------------------------------------------------------+
+| Pages rail           | Page title, layout / live preview, page settings         |
+| Home                 |                                                         |
+| Music                | 12 × 6 landscape phone canvas or actual live deck        |
+| Gaming               |                                                         |
+| + New page           | Widget settings and searchable widget palette            |
++----------------------+---------------------------------------------------------+
+~~~
 
-## Pane responsibilities
+The title bar, connection status, and workspace controls stay in fixed rows. Page and canvas content scroll independently beneath them. This prevents page headings from sliding underneath the app header.
 
-### Header and connection
+### Pages and workspaces
 
-Keep the product identity, host connection state, and view controls in a compact header. Put token entry and connection details in a separate strip. Keep profile tabs directly above the control panes.
+- Each workspace has separate phone pages, layout, and launcher choices.
+- Pages can be named, reordered, shown or hidden, duplicated, cleared, replaced from a template, imported, and exported.
+- A workspace can choose its home page and the delay before returning home.
+- Page management should stay compact and secondary to the canvas.
 
-### Media and audio
+### Canvas and preview
 
-Keep the current track and playback buttons together. Show active Windows audio sessions followed by Master output. Each session control should have a clear app name, slider, and percentage, with enough height for touch.
+- Keep a 12-column by 6-row grid and the 16:9 landscape frame.
+- Drag widgets to move them. Snap to grid cells and resolve collisions without overlap.
+- Drag the corner grip to resize. Provide keyboard and settings controls as accessible alternatives.
+- Click a widget to edit its options. Search or browse the palette to add widgets.
+- Layout and Live preview are editor views of the same saved page. Live preview renders the actual phone dashboard and current PulseDeck data, not a mock-up.
+- Small widgets must adapt their content to their bounds. A short clock tile centers a digital time; larger tiles can show its ring and date.
 
-### Local time
+## Phone experience
 
-Use the device's local time and date. Treat the clock as a quiet orientation aid between the left mixer and right action grid, rather than a competing dashboard. Keep seconds and decorative effects subtle.
+- Keep the screen landscape-only and fit navigation within the visible width.
+- Give sliders, transport, lights, shortcuts, and page navigation generous touch areas.
+- Preserve the charcoal and dusty-purple palette with restrained ambient light around active controls.
+- Avoid clipped cards and navigation. Let content inside a widget adapt before shrinking touch controls.
+- Respect reduced-motion preferences.
 
-### Shortcuts, apps, and Discord
+## Widget catalog
 
-Use consistent pads with an icon, action name, and shortcut label. Keep the selected profile obvious. Make each pad at least 48 px tall, and make pressed/disabled states distinct. Keep auto-switch as a compact utility control. The app launcher includes built-in apps and host Start Menu entries, with an edit mode for choosing which appear. Discord mute/deafen buttons send the configured Discord keybinds and show immediate feedback; bot voice status is optional.
+The catalog focuses on everyday and PC-control uses:
+
+- Media playback and player selection
+- Master and per-app audio
+- Shortcuts and app launchers
+- Clock, focus timer, checklist, and notes
+- OBS controls
+- Home Assistant lights, switches, scenes, and scripts
+- MQTT publish actions
+- Custom actions and Discord keybinds
+
+Integrations need explicit setup, clear connection state, protected credentials, and per-widget phone-control permissions. Do not add AI or system-monitoring widgets.
 
 ## Visual system
 
-- Dark background: plum `#15011d` with subtle radial glows. The Add app picker uses a fine dotted texture.
-- Light background: pale blue-violet with a purple accent.
-- Surfaces: layered graphite cards in dark mode and light neutral cards in light mode.
-- Dark signal accent: orange `#ff3d00`; light signal accent: purple `#ba55d3`.
-- Status: green for connected/active; amber or rose for warnings and destructive actions.
-- Typography: Doto for the deck, Silkscreen for section headings, and a readable system font for native app-picker options; use tabular numerals for time and percentages.
-- Motion: brief press feedback and animated active states.
-- Artwork: small thumbnail with restrained color tint, never a large decorative background.
+- Base: charcoal surfaces over a near-black background.
+- Accent: dusty purple with soft, low-contrast ambient gradients and slider halos.
+- Use glow to show state or interaction; keep inactive surfaces quiet.
+- Keep labels readable and use tabular numerals for time, durations, and percentages.
+- Disable ambient animation when reduced motion is requested.
 
-## Responsive rules
+## Responsive behavior
 
-- Landscape: preserve the three-pane layout; reduce gaps and padding before reducing text size.
-- Portrait: stack media/audio, time, and actions in that order. Keep the clock compact.
-- Narrow screens: preserve readable labels and touch targets; allow action content to scroll rather than shrinking controls below usable size.
-
-## Current project fit
-
-PulseDeck uses the three-pane structure, a date/time HUD, profile tabs, compact action pads, Spotify controls, dynamic audio-session sliders, a host-fed app picker, and Discord voice controls. Dark mode uses the plum canvas and orange accent; light mode uses a pale blue-violet canvas and purple accent. Continue checking pane balance and landscape/portrait behavior at phone-sized dimensions.
+- Windows: reserve the header and workspace rows; scroll the workbench content without moving it underneath the header.
+- Phone: landscape only, with safe-area insets and a fixed six-row canvas.
+- At narrow widths, preserve usable controls and scroll the relevant pane instead of squeezing labels and touch targets.

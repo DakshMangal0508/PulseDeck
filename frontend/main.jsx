@@ -1,12 +1,22 @@
-import React, { Component } from 'react';
+import React, { Component, lazy, Suspense } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import PulseDeck from './App.jsx';
-import AccountPage from './AccountPage.jsx';
-import ProfilePage from './ProfilePage.jsx';
 import ErrorPage from './ErrorPage.jsx';
-import { API_BASE, saveAccountSession } from './api.js';
+import { API_BASE, saveAccountSession, withPhoneProxyKey } from './api.js';
 import './style.css';
+import './phone-editor.css';
+
+const AccountPage = lazy(() => import('./AccountPage.jsx'));
+const ProfilePage = lazy(() => import('./ProfilePage.jsx'));
+
+function AccountPageLoading() {
+  return (
+    <main className="deck-shell flex min-h-screen items-center justify-center px-5 text-zinc-100" data-theme="dark" aria-live="polite">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">Loading PulseDeck account…</p>
+    </main>
+  );
+}
 
 function AppEntry() {
   const pairingCode = new URLSearchParams(window.location.hash.slice(1)).get('pair');
@@ -27,7 +37,7 @@ function AppEntry() {
     if (!pairingRequest.current) {
       pairingRequest.current = fetch(`${API_BASE}/api/auth/pair`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: withPhoneProxyKey({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ code: pairingCode }),
       }).then(async (response) => {
         const data = await response.json().catch(() => ({}));
@@ -52,7 +62,7 @@ function AppEntry() {
   if (pairStatus === 'pairing' || pairStatus === 'error') {
     if (pairStatus === 'error') {
       const kind = /expired|already used/i.test(pairError) ? 'expired' : /fetch|network|connect/i.test(pairError) ? 'offline' : 'service';
-      return <ErrorPage kind={kind} error={new Error(pairError)} title="Could not pair this phone" description={pairError} primaryHref="/account" primaryLabel="Open sign in" />;
+      return <ErrorPage kind={kind} error={new Error(pairError)} title="Could not pair this phone" description={pairError} primaryHref="/?view=signin" primaryLabel="Open sign in" />;
     }
     return (
       <main className="deck-shell flex min-h-screen items-center justify-center px-5 text-zinc-100" data-theme="dark">
@@ -64,8 +74,8 @@ function AppEntry() {
     );
   }
 
-  if (accountView === 'profile' && !recoveryLink) return <ProfilePage />;
-  if (accountPath || accountView === 'signin' || recoveryLink) return <AccountPage />;
+  if (accountView === 'profile' && !recoveryLink) return <Suspense fallback={<AccountPageLoading />}><ProfilePage /></Suspense>;
+  if (accountPath || accountView === 'signin' || recoveryLink) return <Suspense fallback={<AccountPageLoading />}><AccountPage /></Suspense>;
   if (dashboardPath) return <PulseDeck />;
   return <ErrorPage kind="notFound" />;
 }

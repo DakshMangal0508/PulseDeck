@@ -81,7 +81,7 @@ export function classifyDeckError(error) {
   return 'unexpected';
 }
 
-export default function ErrorPage({ kind, error, title, description, onRetry, homeHref = '/', signInHref = '/account', primaryHref, primaryLabel }) {
+export default function ErrorPage({ kind, error, title, description, onRetry, homeHref = '/', signInHref = '/?view=signin', primaryHref, primaryLabel }) {
   const type = kind || classifyDeckError(error);
   const state = ERROR_STATES[type] || ERROR_STATES.unexpected;
   const Icon = state.icon;

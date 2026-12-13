@@ -1,6 +1,6 @@
 [package]
 name = "pulsedeck"
-version = "0.1.0"
+version = "0.1.11"
 description = "PulseDeck Windows desktop app"
 authors = ["PulseDeck"]
 edition = "2021"
@@ -10,3 +10,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
+
+[target.'cfg(windows)'.dependencies]
+btleplug = "0.11"
+futures = "0.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+uuid = "1"

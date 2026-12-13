@@ -1,0 +1,30 @@
+name: pulsedeck_mobile
+description: PulseDeck companion app for Android and iOS.
+publish_to: none
+version: 0.1.9+9
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  battery_plus: ^7.1.2
+  connectivity_plus: ^7.3.1
+  crypto: ^3.0.8
+  flutter:
+    sdk: flutter
+  flutter_ble_peripheral: ^3.2.0
+  flutter_secure_storage: ^11.2.0
+  http: ^1.6.0
+  image_picker: ^1.2.4
+  mobile_scanner: ^7.5.0
+  multicast_dns: 0.3.3
+  webview_flutter: ^4.14.1
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/web/
+    - assets/web/assets/

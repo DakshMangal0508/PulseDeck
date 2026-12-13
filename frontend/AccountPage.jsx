@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Activity, Check, KeyRound, LoaderCircle, Smartphone, X } from 'lucide-react';
-import { apiRequest, authRequest, clearAccountSession, getApiToken, saveAccountSession } from './api.js';
+import { API_BASE, apiRequest, authRequest, clearAccountSession, getApiToken, saveAccountSession } from './api.js';
 import SpringButton from './SpringButton.jsx';
 
 const accountItemVariants = {
@@ -33,6 +33,25 @@ export default function AccountPage() {
   const [leaving, setLeaving] = useState(false);
   const [hostStatus, setHostStatus] = useState('searching');
   const [message, setMessage] = useState('');
+  const [hostAddress, setHostAddress] = useState(API_BASE);
+
+  const saveHostAddress = (event) => {
+    event.preventDefault();
+    const address = hostAddress.trim().replace(/\/+$/, '');
+    try {
+      const parsed = new URL(address);
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username || parsed.password) {
+        throw new Error('Use a base URL such as https://api.example.com or http://192.168.1.20:8000');
+      }
+      if (window.location.protocol === 'https:' && parsed.protocol !== 'https:') {
+        throw new Error('This page uses HTTPS, so the backend address must also use HTTPS. Browsers block secure pages from calling an HTTP backend.');
+      }
+      window.localStorage.setItem('pulsedeck-mobile-api-base', address);
+      window.location.reload();
+    } catch (error) {
+      setMessage(error.message || 'Enter a valid backend URL.');
+    }
+  };
 
   useEffect(() => {
     if (emailVerificationToken) {
@@ -238,6 +257,12 @@ export default function AccountPage() {
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm leading-relaxed text-zinc-300">
             <p className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-[#b4ff00]" />Sign in with your PulseDeck username and password.</p>
             <p className="mt-3 flex items-center gap-2 text-xs text-zinc-500"><Smartphone className="h-4 w-4" />Or scan the QR code shown on the PC.</p>
+            <form className="mt-4 space-y-2" onSubmit={saveHostAddress}>
+              <label className="block text-xs text-zinc-400" htmlFor="pulse-host-address">PC or backend address</label>
+              <input id="pulse-host-address" className="token-input h-10 w-full" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://api.example.com" value={hostAddress} onChange={(event) => setHostAddress(event.target.value)} />
+              <p className="text-[10px] leading-relaxed text-zinc-500">Use the backend HTTPS URL for a hosted page, or your PC address and port 8000 on a local network. The backend must allow this page's origin.</p>
+              <button className="account-forgot-button" type="submit">Save address and retry</button>
+            </form>
           </div>
         )}
 

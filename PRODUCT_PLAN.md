@@ -1,25 +1,73 @@
-# PulseDeck Plan
+﻿# PulseDeck product plan
 
-## Goal
+Updated: 2026-12-13
 
-Make PulseDeck easy to open on a Windows PC and use from a phone on the same Wi-Fi. The PC runs the existing backend and dashboard; the phone discovers and pairs with the PC without requiring the user to manage changing IP addresses.
+## Product direction
 
-## What we are doing
+PulseDeck is a landscape phone control deck designed and configured from the Windows companion. The Windows app is an editor with a live view of the actual phone deck; the phone is the control surface. Keep PulseDeck's charcoal and dusty-purple look with restrained ambient lighting. Prioritize controls that work quickly and reliably over matching another product's widget count.
 
-1. **Build the Windows app with Tauri v2.** Keep PulseDeck controls in the main area and show the connected phone in a left sidebar with its pairing state, available status, and wallpaper preview.
-2. **Make app startup reliable.** Let users optionally open the desktop app with Windows and show clear running status. The current task starts only the backend; it will be replaced or updated to launch the app.
-3. **Finish local pairing in this order.** Keep QR pairing as the simplest setup. Support Wi-Fi pairing with QR or a copied link. Build direct USB cable communication between the Windows app and Android companion app; do not require USB tethering. Then add Bluetooth through the native phone app and a Windows Bluetooth transport.
-4. **Build the Android phone app.** Add discovery, pairing, reconnect, and touch-friendly PulseDeck controls. Share battery and available connectivity details with clear permission; let the user choose a wallpaper image to show in the Windows sidebar. Bluetooth depends on this app.
+## Product boundaries
 
-## Working workflow
+- The Windows companion opens directly into the deck editor. It does not need a separate PC control dashboard.
+- Workspaces and pages are configured on the PC and synced from the PC to the paired phone.
+- The phone app is landscape-only. It displays and operates the saved deck; layout customization stays on the PC.
+- Exclude AI and system-monitoring widgets.
+- Keep a browser dashboard for local development and separately hosted deployments.
 
-For each step, make one focused change, verify it in the real Windows or phone environment, and update the setup notes. Pairing checks should cover both devices on the same Wi-Fi, app restarts, and a changed PC network address.
+## Current implementation
 
-## Current state
+### PC editor
 
-- The FastAPI backend and React dashboard exist and run on Windows.
-- The Windows sign-in task currently starts the backend from this checkout. The Tauri v2 app has been built and installed for the current Windows user.
-- The Windows connection dialog offers QR, Wi-Fi link, direct USB, and Bluetooth. QR and Wi-Fi use the existing local network pairing. Direct USB and Bluetooth are clearly marked as planned until the Android app and Windows transports exist. USB tethering is not part of the product plan.
-- Automatic local discovery and reconnect after an IP change are not implemented yet.
-- The Windows sidebar now shows paired-phone status, available device detail placeholders, and the pairing QR beside the PulseDeck controls. Device status needs the native phone app; wallpaper will be user-shared from that app.
-- The standalone phone app is not present yet.
+- Workspaces each have their own pages, templates, page visibility and home-page selection, launcher choices, and widget arrangement.
+- The 12 by 6 landscape canvas supports pointer dragging, grid snapping, collision-aware reflow, and corner resizing.
+- The searchable palette adds widgets by click or drag. Page controls include duplicate, clear, rename, template replacement, import/export, and return-home timing.
+- Layout and Live preview are separate editor views. Live preview embeds the real dashboard with current PulseDeck data.
+- The editor uses fixed header/workspace rows and a separately scrolling work area to keep controls from overlapping the page content.
+- Saving, reverting, connection state, pairing, and integration setup are available from the editor.
+
+### Phone deck and controls
+
+- The Flutter app locks to landscape and renders the dashboard from bundled web assets.
+- The PC owns workspace, page, layout, and launcher settings; the paired phone reads them through its authenticated API.
+- The current catalog covers media, clock, focus timer, checklist, notes, audio volume, shortcuts, apps, OBS, Home Assistant, MQTT, custom actions, and Discord.
+- The clock adapts to its tile size; short tiles use a centered digital readout.
+- Theme styling uses charcoal, dusty purple, subtle ambient gradients, and reduced-motion handling.
+
+### Host data and connectivity
+
+- Windows media and audio are served from a cached host snapshot. Player selection can follow the active Windows media session, with Spotify API support as a fallback.
+- Status updates use authenticated SSE with reconnect and polling fallback; phone updates pause in the background.
+- QR pairing issues scoped credentials. The phone uses a pinned HTTPS API over Wi-Fi or ADB USB reverse, with mDNS discovery, subnet scanning fallback, and route-aware reconnect.
+- OBS, Home Assistant, MQTT, Discord, and custom actions have PC setup, status reporting, and per-widget phone-control permissions.
+
+## Next priorities
+
+1. Check the packaged PC editor at common window sizes: title bar, window controls, page rail, fixed header, scrolling, canvas drag/reflow, resize, save, revert, and phone pairing.
+2. Check the live preview and physical phone in landscape, especially clock and other widgets at minimum and maximum sizes, navigation fit, and touch targets.
+3. Exercise page templates, duplicate/clear, visibility, home selection, JSON import/export, return-home timing, and per-workspace launcher sync end to end.
+4. Verify Windows media selection and controls across available players, plus master and per-app volume.
+5. Verify each integration against its actual service, including offline, bad-credential, and denied-phone-control states.
+6. Check physical Wi-Fi/USB discovery and route switching. Verify Bonjour discovery and pinned TLS on an iOS device when a macOS/Xcode build machine is available.
+7. Measure update latency and host load with several phones and slow or unavailable media providers.
+
+## Verification status
+
+- Windows NSIS installer 0.1.11 built successfully on 2026-12-13.
+- Android APK 0.1.9 built successfully on 2026-12-13.
+- Earlier Android API 36 emulator sessions verified QR sign-in, authenticated settings reads, and USB/Wi-Fi route handoff. The latest editor and clock layout fixes still need a visual pass in the packaged PC app and on a physical phone.
+- Live service checks for OBS, Home Assistant, MQTT, and Discord remain outstanding. iOS device checks require macOS and Xcode.
+
+## Build reference
+
+From the repository root:
+
+~~~powershell
+Push-Location frontend
+npm ci
+npm run build
+Pop-Location
+~~~
+
+Build the Windows installer from desktop with npm run tauri:build. The installer is written under desktop/src-tauri/target/release/bundle/nsis/.
+
+Refresh the phone's embedded dashboard from mobile with powershell -ExecutionPolicy Bypass -File scripts/Build-Mobile-Web.ps1. Build the Android release APK from mobile/android with .\gradlew.bat assembleRelease.
