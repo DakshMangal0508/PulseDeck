@@ -80,9 +80,9 @@ $env:PULSEDECK_SPOTIFY_CLIENT_SECRET = "your-client-secret"
 For a separate deployment, use the public HTTPS callback described above. Restart the host, open PulseDeck, and choose **Connect** on the Spotify card. Approve the requested playback read and control access. PulseDeck stores the refresh token in its data directory and refreshes access tokens automatically. Keep the client secret private. Spotify account and app restrictions may apply to playback controls.
 
 
-## Connect your phone on the same Wi-Fi
+## Connect your phone on the same local network
 
-1. Connect your phone and PC to the same trusted Wi-Fi network.
+1. Connect your phone and PC to the same trusted local network. The PC can use Ethernet while the phone uses Wi-Fi; avoid guest Wi-Fi or router client isolation.
 2. On the PC, create the account the first time, then sign in. The PC remembers its sign-in across PulseDeck and Windows restarts.
 3. Expand PulseDeck's connection panel and scan a QR code with your phone. The one-use pairing code signs the phone in and keeps it signed in until the server restarts. Codes expire after five minutes and refresh while the panel is open. Keep the QR visible only to people you trust.
 4. If you open PulseDeck directly on your phone instead, sign in on its account page. Manual phone sign-in lasts for that browser session; after closing the browser, sign in again or scan the PC's QR code. QR-paired phone sessions last until the server restarts, including when the phone browser is closed and reopened.
@@ -129,7 +129,7 @@ PulseDeck uses a local account and session token. In the combined local setup, t
 
 ## Troubleshooting
 
-- **Phone cannot connect locally:** confirm the phone and PC are on the same Wi-Fi, retry QR or mDNS discovery, and allow Python's HTTPS phone API on port 8002 through Windows Firewall on private networks. For manual entry, use `https://<PC IPv4 address>:8002`.
+- **Phone cannot connect locally:** confirm the phone and PC are on the same reachable local network, retry QR or mDNS discovery, and allow PulseDeck's HTTPS phone API on port 8002 through Windows Firewall. For manual entry, use `https://<PC IPv4 address>:8002`.
 - **Phone sign-in required after a server restart:** scan a fresh QR from the PC. The PC's remembered sign-in survives server restarts.
 - **Page not found in combined local mode:** run `npm run build` from `frontend/` before starting the backend.
 - **App volume is unavailable:** start audio in that app so Windows creates an active audio session.

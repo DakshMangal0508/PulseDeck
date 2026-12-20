@@ -1977,13 +1977,13 @@ export default function PulseDeck() {
         id: macro.id || `custom-action-${Date.now().toString(36)}-${index}`,
         label: macro.label.trim(), sub: macro.sub.trim() || shortcutLabel,
         shortcut: macro.shortcut, icon: original?.icon || Shapes,
-        color: original?.color || 'text-[#b4ff00]', bg: original?.bg || 'bg-[#b4ff00]/10 border-[#b4ff00]/20',
+        color: original?.color || 'text-[#b9a2d5]', bg: original?.bg || 'bg-[#b9a2d5]/10 border-[#b9a2d5]/20',
       };
     });
     const saved = {
       ...(existing || {}), id, label, app: profileDraft.app.trim() || `${label}.exe`,
       matchApps: profileDraft.matchApps.split(',').map((name) => name.trim().toLowerCase()).filter(Boolean),
-      icon: existing?.icon || Shapes, accent: existing?.accent || 'from-[#b4ff00]/20 via-[#b4ff00]/10 to-transparent', macros,
+      icon: existing?.icon || Shapes, accent: existing?.accent || 'from-[#b9a2d5]/20 via-[#b9a2d5]/10 to-transparent', macros,
     };
     setProfiles((current) => existing ? current.map((item) => item.id === id ? saved : item) : [...current, saved]);
     setActiveProfile(id);
@@ -2295,7 +2295,7 @@ export default function PulseDeck() {
           </> : <div className="phone-sidebar-empty">
             <div className="phone-sidebar-empty-icon"><Smartphone className="h-7 w-7" /></div>
             <p className="text-sm font-semibold text-zinc-200">No phone connected</p>
-            <p className="text-xs leading-relaxed text-zinc-500">Scan this code with your phone on the same Wi-Fi network.</p>
+            <p className="text-xs leading-relaxed text-zinc-500">Scan this code with your phone on the same local network. A wired PC connection works too.</p>
           </div>}
 
           {!activePhone && <div className="phone-pair-card">
@@ -2317,7 +2317,7 @@ export default function PulseDeck() {
             {phoneConnectionMethod === 'bluetooth' ? <div className="phone-connect-info"><strong>Connect an Android phone over Bluetooth LE</strong><span>Start the Bluetooth link in Phone tools, then scan for the phone here. Bluetooth carries live device status; dashboard controls continue over Wi-Fi or USB.</span><button type="button" className="phone-qr-dismiss" onClick={startPhoneBluetooth}>Find phone over Bluetooth</button>{phoneBluetoothMessage && <span role="status">{phoneBluetoothMessage}</span>}</div> : phoneConnectionMethod === 'usb' ? <div className="phone-connect-info"><strong>Connect directly over USB</strong><span>Connect your Android phone, enable USB debugging, and accept this PCÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s authorization prompt. This uses ADB port reversal; USB tethering is not used.</span><button type="button" className="phone-qr-dismiss" disabled={usbConnectionPending} onClick={async () => { setUsbConnectionPending(true); setUsbConnectionMessage(''); try { const message = await window.__TAURI__.core.invoke('connect_usb_phone'); setUsbConnectionMessage(message); } catch (error) { setUsbConnectionMessage(String(error)); } finally { setUsbConnectionPending(false); } }}>{usbConnectionPending ? 'Connecting…' : 'Connect USB phone'}</button>{usbConnectionMessage && <span role="status">{usbConnectionMessage}</span>}</div> : connectionUrls.length ? phoneConnectionMethod === 'qr' ? (
               <div className="phone-qr-codes">{connectionUrls.map(({ url, pairingUrl, fingerprint }) => <div className="phone-qr-option" key={url}><div className="phone-qr-code"><Suspense fallback={<span className="phone-qr-loading" role="status">Preparing QR code…</span>}><QRCodeSVG value={pairingUrl} size={150} level="M" /></Suspense></div><span>{url.split('//').pop()}</span><small className="phone-cert-fingerprint">SHA-256 {fingerprint}</small></div>)}</div>
             ) : (
-              <div className="phone-link-options">{connectionUrls.map(({ url, pairingUrl }) => <div className="phone-link-option" key={url}><div><strong>{url.split('//').pop()}</strong><span>Phone and PC must use the same Wi-Fi network</span></div><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(pairingUrl); setPhoneLinkCopied(true); window.setTimeout(() => setPhoneLinkCopied(false), 1800); } catch { setToast('Clipboard access is unavailable. Use the QR code instead.'); } }}>{phoneLinkCopied ? 'Copied' : <><Copy className="h-3.5 w-3.5" /> Copy link</>}</button></div>)}</div>
+              <div className="phone-link-options">{connectionUrls.map(({ url, pairingUrl }) => <div className="phone-link-option" key={url}><div><strong>{url.split('//').pop()}</strong><span>Phone and PC must be on the same local network</span></div><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(pairingUrl); setPhoneLinkCopied(true); window.setTimeout(() => setPhoneLinkCopied(false), 1800); } catch { setToast('Clipboard access is unavailable. Use the QR code instead.'); } }}>{phoneLinkCopied ? 'Copied' : <><Copy className="h-3.5 w-3.5" /> Copy link</>}</button></div>)}</div>
             ) : <div className="phone-qr-wait" role="status"><span>{connectionUrlError || (online ? 'Preparing paired connection methods…' : 'Sign in to PulseDeck to connect a phone.')}</span><button type="button" onClick={() => setPairingRefresh((value) => value + 1)} disabled={!online}>Retry</button></div>}
             <button type="button" className="phone-qr-dismiss" onClick={() => setPhoneQrOpen(false)}>Close</button>
           </section>
@@ -2328,7 +2328,7 @@ export default function PulseDeck() {
             <div className="brand-mark"><Activity className="h-5 w-5" /></div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b4ff00' }}>DECK</span></h1>
+                <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b9a2d5' }}>DECK</span></h1>
                 <span className="rounded-full border border-white/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-zinc-500">BETA</span>
               </div>
               <p className="mt-0.5 text-[11px] text-zinc-500">{isMobileCompanion && !isPhonePreview
@@ -2346,7 +2346,7 @@ export default function PulseDeck() {
           </div>
         </header>
         {showDesktopTools && activePhone && !activePhone.connected && <div className="phone-reconnect-banner" role="status">
-          <div><strong>Cannot find {activePhone.name} right now.</strong><span>Open PulseDeck on your phone, connect to the same Wi-Fi, then scan the QR code to reconnect.</span></div>
+          <div><strong>Cannot find {activePhone.name} right now.</strong><span>Open PulseDeck on your phone and connect both devices to the same local network, then scan the QR code to reconnect.</span></div>
           <button type="button" onClick={() => setPhoneQrOpen(true)}>Open QR code</button>
         </div>}
 

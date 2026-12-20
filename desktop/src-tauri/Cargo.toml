@@ -1,6 +1,6 @@
 [package]
 name = "pulsedeck"
-version = "0.1.11"
+version = "0.1.12"
 description = "PulseDeck Windows desktop app"
 authors = ["PulseDeck"]
 edition = "2021"

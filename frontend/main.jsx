@@ -67,7 +67,7 @@ function AppEntry() {
     return (
       <main className="deck-shell flex min-h-screen items-center justify-center px-5 text-zinc-100" data-theme="dark">
         <section className="relative z-10 w-full max-w-sm rounded-3xl border border-white/[0.08] bg-[#0a0b10]/90 p-7 text-center shadow-2xl">
-          <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b4ff00' }}>DECK</span></h1>
+          <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b9a2d5' }}>DECK</span></h1>
           <p className="mt-4 text-sm text-zinc-300">Signing you in…</p>
         </section>
       </main>

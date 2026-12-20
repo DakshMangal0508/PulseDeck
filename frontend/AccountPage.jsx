@@ -166,7 +166,7 @@ export default function AccountPage() {
           <div className="brand-mark"><Activity className="h-5 w-5" /></div>
           <div>
             <div className="account-brand-line">
-              <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#ff6033' }}>DECK</span></h1>
+              <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b9a2d5' }}>DECK</span></h1>
               <span className="account-secure-tag"><KeyRound /> SECURE ACCESS</span>
             </div>
             <p className="account-subtitle mt-1 text-[11px]">{flow === 'local-reset' || flow === 'email-reset' ? 'Reset your password' : flow === 'request-reset' ? 'Account recovery' : flow === 'setup-email' ? 'Recovery email' : creatingAccount ? 'Set up this PC' : 'Sign in to PulseDeck'}</p>
@@ -255,7 +255,7 @@ export default function AccountPage() {
           </div>
         ) : (
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm leading-relaxed text-zinc-300">
-            <p className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-[#b4ff00]" />Sign in with your PulseDeck username and password.</p>
+            <p className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-[#b9a2d5]" />Sign in with your PulseDeck username and password.</p>
             <p className="mt-3 flex items-center gap-2 text-xs text-zinc-500"><Smartphone className="h-4 w-4" />Or scan the QR code shown on the PC.</p>
             <form className="mt-4 space-y-2" onSubmit={saveHostAddress}>
               <label className="block text-xs text-zinc-400" htmlFor="pulse-host-address">PC or backend address</label>

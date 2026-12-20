@@ -32,7 +32,7 @@ const PROFILES = {
     app: 'Lightroom.exe',
     matchApps: ['lightroom.exe', 'photoshop.exe'],
     icon: Sliders,
-    accent: 'from-sky-500/20 via-[#b4ff00]/10 to-transparent',
+    accent: 'from-sky-500/20 via-[#b9a2d5]/10 to-transparent',
     macros: [
       { id: 'lr_radial', label: 'Radial Mask', sub: 'Shift + M', shortcut: 'shift+m', icon: Sun, color: 'text-amber-400', bg: 'bg-amber-500/10 border-amber-500/20' },
       { id: 'lr_linear', label: 'Linear Mask', sub: 'M', shortcut: 'm', icon: Layers, color: 'text-sky-400', bg: 'bg-sky-500/10 border-sky-500/20' },

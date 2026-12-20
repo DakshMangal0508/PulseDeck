@@ -1,7 +1,7 @@
 name: pulsedeck_mobile
 description: PulseDeck companion app for Android and iOS.
 publish_to: none
-version: 0.1.10+10
+version: 0.1.12+12
 
 environment:
   sdk: ^3.8.0

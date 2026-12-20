@@ -1405,7 +1405,7 @@ class _SignInPageState extends State<SignInPage> {
         ),
         SizedBox(height: 8),
         Text(
-          'Connect this phone to the same Wi-Fi network as your PC.',
+          'Connect this phone to the same local network as your PC. Wi-Fi on the phone and Ethernet on the PC work together.',
           style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF85858E)),
         ),
       ],
