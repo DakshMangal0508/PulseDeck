@@ -382,6 +382,114 @@
 .deck-shell[data-mobile-app="true"] .phone-page-navigation button.is-active { border-color: rgba(185,162,213,.5); background: rgba(169,139,207,.16); color: #f1e8fa; box-shadow: 0 0 16px rgba(169,139,207,.12); }
 .deck-shell[data-mobile-app="true"] .phone-page-navigation button:focus-visible { outline: 2px solid #b9a2d5; outline-offset: 2px; }
 
+/* The companion is a landscape control surface. Keep its chrome compact and
+   give the saved 12 by 6 layout the whole remaining viewport. */
+html:has(.deck-shell[data-mobile-app="true"]),
+body:has(.deck-shell[data-mobile-app="true"]) { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+html:has(.deck-shell[data-mobile-app="true"]) { font-size: 14px; }
+.deck-shell[data-mobile-app="true"] {
+  --deck-signal: #b9a2d5;
+  --deck-purple: #a98bcf;
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 6px 9px !important;
+  touch-action: manipulation;
+  background-color: #101014 !important;
+  background-image: radial-gradient(ellipse at 8% 0%,rgba(156,117,193,.16),transparent 42%),radial-gradient(ellipse at 100% 90%,rgba(112,87,154,.14),transparent 46%),linear-gradient(145deg,#111115,#0c0c10 52%,#121117) !important;
+}
+.deck-shell[data-mobile-app="true"] > .deck-content {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-width: none;
+  flex: 1 1 auto;
+}
+.deck-shell[data-mobile-app="true"] .tauri-app-main { display: flex; width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; flex-direction: column; }
+.deck-shell[data-mobile-app="true"] .tauri-app-main > header {
+  min-height: 36px;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin: 0 0 4px !important;
+  padding: 0 0 4px !important;
+}
+.deck-shell[data-mobile-app="true"] .tauri-app-main > header .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+.deck-shell[data-mobile-app="true"] .tauri-app-main > header h1 { font-size: 12px !important; letter-spacing: .14em; }
+.deck-shell[data-mobile-app="true"] .tauri-app-main > header p { margin-top: 0 !important; font-size: 10px !important; }
+.deck-shell[data-mobile-app="true"] .deck-header-actions { gap: 5px; }
+.deck-shell[data-mobile-app="true"] .deck-header-actions .icon-button { width: 36px; min-width: 36px; height: 34px; min-height: 34px; border-radius: 10px; }
+.deck-shell[data-mobile-app="true"] .tauri-app-main > nav[aria-label="Control profiles"] {
+  min-height: 34px;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin: 0 0 4px !important;
+  padding: 0 0 2px !important;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+}
+.deck-shell[data-mobile-app="true"] .tauri-app-main > nav[aria-label="Control profiles"] > span:first-child { display: none; }
+.deck-shell[data-mobile-app="true"] .tauri-app-main > nav[aria-label="Control profiles"] .profile-tab { min-height: 32px; flex: 0 0 auto; gap: 6px; padding: 0 9px; font-size: 10px; }
+.deck-shell[data-mobile-app="true"] .phone-page-navigation {
+  min-height: 0;
+  flex: 0 0 auto;
+  gap: 5px;
+  margin: 0 0 5px;
+  padding: 0 0 2px;
+  touch-action: pan-x;
+}
+.deck-shell[data-mobile-app="true"] .phone-page-navigation button { min-height: 32px; padding: 0 11px; border-radius: 9px; font-size: 10px; }
+.deck-shell[data-mobile-app="true"] .tauri-app-scroll-area { display: flex; min-height: 0; flex: 1 1 auto; overflow: hidden; overscroll-behavior: none; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] {
+  display: grid !important;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(6, minmax(0, 1fr)) !important;
+  grid-template-areas: none !important;
+  grid-auto-rows: unset !important;
+  grid-auto-flow: row;
+  align-content: stretch;
+  align-items: stretch !important;
+  gap: clamp(4px, .8vw, 8px) !important;
+  overflow: hidden;
+}
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > section[aria-label="Media and audio controls"],
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > section[aria-label$="shortcuts"],
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > section[aria-label="Shortcuts and apps"] { display: contents !important; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > [class*="surface-card"],
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .time-pane,
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > [class*="phone-"] { min-width: 0; min-height: 0; height: auto !important; align-self: stretch !important; overflow: hidden; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .surface-card:not(.time-pane) { border-color: rgba(185,162,213,.17); background-color: #17161c; box-shadow: 0 5px 22px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.025); }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .player-card { background: linear-gradient(145deg,#19181e,#111115) !important; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .time-pane { border-color: rgba(185,162,213,.2); background: radial-gradient(circle at 50% 42%,rgba(169,139,207,.1),transparent 42%),linear-gradient(155deg,#19181e,#111115); }
+.deck-shell[data-mobile-app="true"] .time-pane-label svg,
+.deck-shell[data-mobile-app="true"] .time-date-icon { color: #c5addf; }
+.deck-shell[data-mobile-app="true"] .time-date-icon { border-color: rgba(185,162,213,.24); background: rgba(169,139,207,.1); }
+.deck-shell[data-mobile-app="true"] .clock-orbit { background: conic-gradient(from -90deg,#b9a2d5 0deg var(--clock-sweep),rgba(185,162,213,.14) var(--clock-sweep) 360deg); box-shadow: 0 0 25px rgba(169,139,207,.1); }
+.deck-shell[data-mobile-app="true"] .clock-orbit::before { background: linear-gradient(145deg,#17161c,#101014); }
+.deck-shell[data-mobile-app="true"] .time-seconds { color: #c5addf; }
+.deck-shell[data-mobile-app="true"] .volume-control { border-color: rgba(185,162,213,.18); background: rgba(12,11,15,.78); }
+.deck-shell[data-mobile-app="true"] .volume-control > div:first-child { background: rgba(169,139,207,.24) !important; box-shadow: 9px 0 24px rgba(169,139,207,.16); }
+.deck-shell[data-mobile-app="true"] .volume-range::-webkit-slider-thumb { border-color: #c5addf; }
+.deck-shell[data-mobile-app="true"] .volume-range::-moz-range-thumb { border-color: #c5addf; }
+.deck-shell[data-mobile-app="true"] .transport-primary { border-color: rgba(185,162,213,.5) !important; background: linear-gradient(145deg,#c6b1df,#a98bcf 72%,#856ca8) !important; color: #211a29 !important; box-shadow: 0 5px 20px rgba(169,139,207,.22) !important; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .section-heading { min-width: 0; gap: 6px; margin-bottom: 4px !important; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] input[type="range"] { min-height: 32px; touch-action: pan-y; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .app-launcher-button,
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .obs-phone-widget button,
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .home-assistant-widget button,
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .mqtt-phone-widget button,
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .custom-actions-phone-widget button,
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] .discord-phone-widget button { min-height: 40px; }
+.deck-shell[data-mobile-app="true"] .phone-focus-timer,
+.deck-shell[data-mobile-app="true"] .phone-checklist-widget,
+.deck-shell[data-mobile-app="true"] .phone-notes-widget { padding: clamp(7px, 1vw, 12px) !important; }
+
 .deck-shell[data-phone-preview="true"] .phone-canvas-resize-grip { position: absolute; z-index: 61; right: 4px; bottom: 4px; width: 24px; height: 24px; min-height: 24px; padding: 0; border: 0; border-right: 2px solid rgba(202,178,227,.9); border-bottom: 2px solid rgba(202,178,227,.9); border-radius: 0 0 8px 0; background: linear-gradient(135deg,transparent 62%,rgba(169,139,207,.14) 62%); opacity: .42; cursor: nwse-resize; touch-action: none; pointer-events: auto !important; transition: opacity 150ms ease,filter 150ms ease; }
 .deck-shell[data-phone-preview="true"] [data-phone-widget]:hover .phone-canvas-resize-grip,
 .deck-shell[data-phone-preview="true"] .phone-canvas-resize-grip:focus-visible { opacity: 1; filter: drop-shadow(0 0 7px rgba(185,162,213,.55)); }

@@ -2057,8 +2057,10 @@ class _WebDashboardState extends State<WebDashboard>
   Future<void> _showPhoneTools() async {
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: const Color(0xFF17191F),
-      builder: (context) => SafeArea(
+      builder: (context) => SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
           child: Column(
@@ -2416,6 +2418,8 @@ class _WebDashboardState extends State<WebDashboard>
             username: payload['username'] as String,
           ),
         );
+      } else if (payload['event'] == 'phone_tools') {
+        await _showPhoneTools();
       } else if (payload['event'] == 'dashboard_connection') {
         final connected = payload['connected'] == true;
         final route = Uri.tryParse(widget.session.host)?.host == '127.0.0.1'
@@ -2479,14 +2483,6 @@ class _WebDashboardState extends State<WebDashboard>
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(child: WebViewWidget(controller: _controller)),
-      floatingActionButton: FloatingActionButton.small(
-        heroTag: 'pulsedeck-phone-tools',
-        tooltip: 'Phone tools',
-        onPressed: _showPhoneTools,
-        backgroundColor: _surface,
-        foregroundColor: Colors.white,
-        child: const Icon(Icons.devices_other),
-      ),
     );
   }
 }
