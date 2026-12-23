@@ -158,7 +158,19 @@ const ALL_PHONE_WIDGET_IDS = MOBILE_SECTIONS.map(([id]) => id);
 const PHONE_GRID_COLUMNS = 12;
 const PHONE_GRID_ROWS = 6;
 const PHONE_GRID_WIDTHS = [3, 4, 6, 8, 12];
-const DEFAULT_WIDGET_SIZE = { player: { w: 6, h: 3 }, clock: { w: 4, h: 2 }, timer: { w: 4, h: 3 }, checklist: { w: 4, h: 3 }, notes: { w: 6, h: 3 }, volume: { w: 6, h: 2 }, shortcuts: { w: 6, h: 2 }, apps: { w: 6, h: 2 }, obs: { w: 6, h: 3 }, home_assistant: { w: 6, h: 3 }, mqtt: { w: 6, h: 3 }, custom_actions: { w: 6, h: 3 }, discord: { w: 6, h: 3 } };
+const DEFAULT_WIDGET_SIZE = {
+  // A balanced 12 by 6 landscape deck: media and volume at left, clock in
+  // the center, and quick actions at right. Explicit coordinates keep the
+  // default page inside the phone viewport instead of relying on auto-flow.
+  player: { w: 6, h: 3, x: 0, y: 0 },
+  clock: { w: 3, h: 6, x: 6, y: 0 },
+  volume: { w: 6, h: 3, x: 0, y: 3 },
+  shortcuts: { w: 3, h: 3, x: 9, y: 0 },
+  apps: { w: 3, h: 3, x: 9, y: 3 },
+  timer: { w: 4, h: 3 }, checklist: { w: 4, h: 3 }, notes: { w: 6, h: 3 },
+  obs: { w: 6, h: 3 }, home_assistant: { w: 6, h: 3 }, mqtt: { w: 6, h: 3 },
+  custom_actions: { w: 6, h: 3 }, discord: { w: 6, h: 3 },
+};
 const LEGACY_WIDGET_SIZE = { player: { w: 12, h: 8 }, clock: { w: 12, h: 5 }, timer: { w: 6, h: 10 }, checklist: { w: 6, h: 10 }, notes: { w: 12, h: 12 }, volume: { w: 12, h: 12 }, shortcuts: { w: 12, h: 16 }, apps: { w: 12, h: 8 }, obs: { w: 12, h: 16 }, home_assistant: { w: 12, h: 16 }, mqtt: { w: 12, h: 12 }, custom_actions: { w: 12, h: 12 }, discord: { w: 12, h: 8 } };
 function normalizeWidgetPlacement(id, saved, allowControl = false) {
   const base = DEFAULT_WIDGET_SIZE[id] || { w: 6, h: 2 };
@@ -250,8 +262,8 @@ function resolvePhoneGridPlacements(page, orientation, priorityId = '') {
   const occupied = Array.from({ length: PHONE_GRID_ROWS }, () => Array(PHONE_GRID_COLUMNS).fill(false));
   const placements = {};
   const fits = (x, y, w, h) => x >= 0 && y >= 0 && x + w <= PHONE_GRID_COLUMNS && y + h <= PHONE_GRID_ROWS
-    && Array.from({ length: h }, (_, row) => Array.from({ length: w }, (_, col) => !occupied[y + row][x + col]).every(Boolean)).every(Boolean);
-  const reserve = (x, y, w, h) => { for (let row = y; row < y + h; row += 1) for (let col = x; col < x + w; col += 1) occupied[row][col] = true; };
+    && Array.from({ length: h }, (_, row) => Array.from({ length: w }, (_, col) => occupied[y + row]?.[x + col] !== true).every(Boolean)).every(Boolean);
+  const reserve = (x, y, w, h) => { for (let row = y; row < y + h; row += 1) { occupied[row] ||= Array(PHONE_GRID_COLUMNS).fill(false); for (let col = x; col < x + w; col += 1) occupied[row][col] = true; } };
   ids.forEach((widgetId) => {
     const base = DEFAULT_WIDGET_SIZE[widgetId] || { w: 6, h: 2 };
     const placement = saved[widgetId] || base;
@@ -453,8 +465,10 @@ function PhoneFocusTimer({ storageKey, style, canvasProps, resizeControls }) {
     {resizeControls}
     <div className="phone-utility-heading"><span className="section-icon icon-violet"><RefreshCw className="h-4 w-4" /></span><div><h2 className="section-title">Focus timer</h2><p className="section-subtitle">{running ? 'Session in progress' : remaining === 0 ? 'Session complete' : 'Ready when you are'}</p></div></div>
     <div className="phone-timer-readout" role="timer" aria-live="off">{display}</div>
-    <div className="phone-timer-presets" aria-label="Timer duration">{[5, 25, 50].map((minutes) => <button type="button" key={minutes} aria-pressed={timer.duration === minutes * 60} onClick={() => choose(minutes)} disabled={running}>{minutes}m</button>)}</div>
-    <div className="phone-timer-actions"><button type="button" className="phone-timer-primary" onClick={toggle} disabled={!running && remaining === 0}>{running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{running ? 'Pause' : 'Start'}</button><button type="button" onClick={reset} aria-label="Reset timer"><RefreshCw className="h-4 w-4" /></button></div>
+    <div className="phone-timer-controls">
+      <div className="phone-timer-presets" aria-label="Timer duration">{[5, 25, 50].map((minutes) => <button type="button" key={minutes} aria-pressed={timer.duration === minutes * 60} onClick={() => choose(minutes)} disabled={running}>{minutes}m</button>)}</div>
+      <div className="phone-timer-actions"><button type="button" className="phone-timer-primary" onClick={toggle} disabled={!running && remaining === 0}>{running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{running ? 'Pause' : 'Start'}</button><button type="button" onClick={reset} aria-label="Reset timer"><RefreshCw className="h-4 w-4" /></button></div>
+    </div>
   </article>;
 }
 
@@ -629,7 +643,6 @@ export default function PulseDeck() {
   const [usbConnectionPending, setUsbConnectionPending] = useState(false);
   const [usbConnectionMessage, setUsbConnectionMessage] = useState('');
   const [phoneBluetoothMessage, setPhoneBluetoothMessage] = useState('');
-  const [phoneWallpaperUrl, setPhoneWallpaperUrl] = useState('');
   const iconPack = 'phosphor';
   const [isPlaying, setIsPlaying] = useState(null);
   const [track, setTrack] = useState({ title: 'Nothing playing', artist: 'Start music on your PC', source: 'No player', artwork: '' });
@@ -716,7 +729,7 @@ export default function PulseDeck() {
           pairingCodeRefreshAt = Date.now() + 300_000;
         }
         if (active) {
-          setConnectionUrls((addresses.urls || []).map((url) => ({
+          setConnectionUrls((addresses.urls || []).slice(0, 1).map((url) => ({
             url,
             fingerprint: addresses.certificate_sha256 || '',
             pairingUrl: `${url}/#pair=${encodeURIComponent(pairingCode)}&fingerprint=${encodeURIComponent(addresses.certificate_sha256 || '')}`,
@@ -862,7 +875,12 @@ export default function PulseDeck() {
   const savePhoneDashboardSettings = async () => {
     if (!isTauriDesktop || !online || phoneDashboardSaving || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable) return;
     const revision = phoneSettingsSaveRevision.current;
-    const payload = { ...phoneDashboardSettings, workspaces: serializeWorkspaceProfiles(profiles) };
+    // Older installed builds can leave unused workspace layouts with an empty
+    // or duplicate top-level visible list. Normalize every workspace at the
+    // save boundary, not only the workspace currently open in the editor.
+    const layouts = Object.fromEntries(Object.entries(phoneDashboardSettings.layouts || {})
+      .map(([id, layout]) => [id, normalizeMobileLayout(layout)]));
+    const payload = { ...phoneDashboardSettings, layouts, workspaces: serializeWorkspaceProfiles(profiles) };
     setPhoneDashboardSaving(true);
     setPhoneDashboardSaveError('');
     try {
@@ -1109,32 +1127,6 @@ export default function PulseDeck() {
   const seekMax = Math.max(seekMin, Math.min(mediaTimeline.duration, mediaTimeline.seekMax || mediaTimeline.duration));
   const displayedSeekPosition = Math.max(seekMin, Math.min(seekMax, currentPosition));
   const activePhone = connectedPhones.find((phone) => phone.connected) || connectedPhones[0] || null;
-
-  useEffect(() => {
-    let active = true;
-    let objectUrl = '';
-    if (!activePhone?.has_wallpaper) {
-      setPhoneWallpaperUrl('');
-      return () => { active = false; };
-    }
-    const token = getApiToken();
-    fetch(`${API_BASE}/api/phones/${encodeURIComponent(activePhone.id)}/wallpaper?v=${activePhone.wallpaper_updated_at}`, {
-      headers: withPhoneProxyKey({ 'X-API-Token': token }),
-    }).then((response) => {
-      if (!response.ok) throw new Error('Wallpaper unavailable');
-      return response.blob();
-    }).then((blob) => {
-      if (!active) return;
-      objectUrl = URL.createObjectURL(blob);
-      setPhoneWallpaperUrl(objectUrl);
-    }).catch(() => {
-      if (active) setPhoneWallpaperUrl('');
-    });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [activePhone?.id, activePhone?.has_wallpaper, activePhone?.wallpaper_updated_at]);
 
   useEffect(() => {
     if (!isTauriDesktop) return undefined;
@@ -2267,14 +2259,6 @@ export default function PulseDeck() {
           </div>
 
           {activePhone ? <>
-            <div className="phone-wallpaper-preview" aria-label="Phone wallpaper preview">
-              {phoneWallpaperUrl ? <img src={phoneWallpaperUrl} alt="Connected phone wallpaper" /> : <>
-                <div className="phone-wallpaper-glow" />
-                <Smartphone className="h-9 w-9 text-white/65" />
-                <span>{activePhone.has_wallpaper ? 'Loading shared wallpaper...' : 'Share a wallpaper from the phone app'}</span>
-              </>}
-              <span className={`phone-preview-status ${activePhone.connected ? 'is-connected' : ''}`}><span className="status-led" />{activePhone.connected ? 'CONNECTED' : 'OFFLINE'}</span>
-            </div>
             <div className="phone-sidebar-device">
               <div className={`connection-icon ${activePhone.connected ? 'connected' : ''}`}><Smartphone className="h-4 w-4" /></div>
               <div className="min-w-0 flex-1">
@@ -2756,7 +2740,7 @@ export default function PulseDeck() {
                 </div>
                 <span className="tiny-label">LIVE</span>
               </div>
-              <div className="flex flex-col gap-2.5">
+              <div className="volume-mixer-list flex min-h-0 flex-1 flex-col gap-2.5">
                 {volumes.apps.map((audioApp, index) => (
                   <TouchVolumePill
                     key={audioApp.id}

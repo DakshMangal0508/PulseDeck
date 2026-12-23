@@ -11,17 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/io_client.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:multicast_dns/multicast_dns.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-const _accent = Color(0xFFFF6033);
+const _accent = Color(0xFFB9A2D5);
 const _background = Color(0xFF080A0F);
 const _surface = Color(0xFF14171F);
 const _phoneBleServiceUuid = '81eee26b-a50b-4f4e-a6c1-e036712d2bc8';
 const _phoneApiPort = 8002;
-const _iosBonjourChannel = MethodChannel('pulsedeck/discovery');
+const _discoveryChannel = MethodChannel('pulsedeck/discovery');
 
 class PulseDeckHostCandidate {
   const PulseDeckHostCandidate(this.host, this.fingerprint);
@@ -76,7 +75,16 @@ Future<PulseDeckHostCandidate?> _discoverPulseDeckMdns({
     return _discoverPulseDeckBonjourWithNetworkFramework(expectedFingerprint);
   }
   final client = MDnsClient();
+  var multicastLockAcquired = false;
   try {
+    if (Platform.isAndroid) {
+      try {
+        await _discoveryChannel.invokeMethod<void>('acquireMulticastLock');
+        multicastLockAcquired = true;
+      } on Object {
+        // Still try DNS-SD if the platform cannot acquire the optional lock.
+      }
+    }
     await client.start();
     final instances = await client
         .lookup<PtrResourceRecord>(
@@ -103,6 +111,13 @@ Future<PulseDeckHostCandidate?> _discoverPulseDeckMdns({
     // Discovery can be blocked by a guest Wi-Fi network. Use the fallback scan.
   } finally {
     client.stop();
+    if (multicastLockAcquired) {
+      try {
+        await _discoveryChannel.invokeMethod<void>('releaseMulticastLock');
+      } on Object {
+        // The lock is also released when the Android activity is destroyed.
+      }
+    }
   }
   return null;
 }
@@ -113,7 +128,7 @@ Future<PulseDeckHostCandidate?> _discoverPulseDeckBonjourWithNetworkFramework(
   List<dynamic> records;
   try {
     records =
-        await _iosBonjourChannel
+        await _discoveryChannel
             .invokeListMethod<dynamic>('discover', {
               'expectedFingerprint': expectedFingerprint,
             })
@@ -314,6 +329,8 @@ class PulseDeckApp extends StatefulWidget {
 class _PulseDeckAppState extends State<PulseDeckApp> {
   final _store = const FlutterSecureStorage();
   MobileSession? _session;
+  String? _trustedHost;
+  String? _trustedFingerprint;
   bool _loading = true;
 
   @override
@@ -330,8 +347,15 @@ class _PulseDeckAppState extends State<PulseDeckApp> {
     final deviceId = await _store.read(key: 'device_id');
     final deviceName = await _store.read(key: 'device_name');
     final wifiFallbackHost = await _store.read(key: 'wifi_fallback_host');
+    final trustedHost =
+        host?.startsWith('https://127.0.0.1:') == true &&
+            wifiFallbackHost?.isNotEmpty == true
+        ? wifiFallbackHost
+        : host;
     if (!mounted) return;
     setState(() {
+      _trustedHost = trustedHost;
+      _trustedFingerprint = fingerprint;
       _session =
           host != null &&
               token != null &&
@@ -414,7 +438,15 @@ class _PulseDeckAppState extends State<PulseDeckApp> {
       key: 'device_name',
       value: session.deviceName ?? 'PulseDeck phone',
     );
-    if (mounted) setState(() => _session = session);
+    if (mounted) {
+      setState(() {
+        _session = session;
+        _trustedHost = session.host.startsWith('https://127.0.0.1:')
+            ? session.wifiFallbackHost ?? session.host
+            : session.host;
+        _trustedFingerprint = session.certificateFingerprint;
+      });
+    }
   }
 
   Future<void> _signOut() async {
@@ -432,14 +464,33 @@ class _PulseDeckAppState extends State<PulseDeckApp> {
         api.close();
       }
     }
+    // Keep the pinned endpoint (never the account token) so the sign-in page
+    // can retry this PC directly when local mDNS discovery is blocked.
+    final rememberedHost = session == null
+        ? _trustedHost
+        : session.host.startsWith('https://127.0.0.1:')
+        ? session.wifiFallbackHost ?? session.host
+        : session.host;
+    final rememberedFingerprint =
+        session?.certificateFingerprint ?? _trustedFingerprint;
+    if (rememberedHost != null && rememberedFingerprint != null) {
+      await _store.write(key: 'host', value: rememberedHost);
+      await _store.write(
+        key: 'certificate_fingerprint',
+        value: rememberedFingerprint,
+      );
+    }
     await _store.delete(key: 'token');
-    await _store.delete(key: 'host');
-    await _store.delete(key: 'certificate_fingerprint');
     await _store.delete(key: 'username');
     await _store.delete(key: 'device_id');
     await _store.delete(key: 'device_name');
-    await _store.delete(key: 'wifi_fallback_host');
-    if (mounted) setState(() => _session = null);
+    if (mounted) {
+      setState(() {
+        _session = null;
+        _trustedHost = rememberedHost;
+        _trustedFingerprint = rememberedFingerprint;
+      });
+    }
   }
 
   @override
@@ -469,7 +520,12 @@ class _PulseDeckAppState extends State<PulseDeckApp> {
       home: _loading
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _session == null
-          ? SignInPage(onSignIn: _signIn, onPair: _pair)
+          ? SignInPage(
+              onSignIn: _signIn,
+              onPair: _pair,
+              trustedHost: _trustedHost,
+              trustedFingerprint: _trustedFingerprint,
+            )
           : WebDashboard(session: _session!, onSessionChanged: _saveSession),
     );
   }
@@ -592,15 +648,6 @@ class PulseDeckApi {
     await _request('POST', '/api/phones/presence', token: token, body: details);
   }
 
-  Future<void> uploadWallpaper(String token, String dataUrl) async {
-    await _request(
-      'POST',
-      '/api/phones/wallpaper',
-      token: token,
-      body: {'data_url': dataUrl},
-    );
-  }
-
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
@@ -680,7 +727,13 @@ class ApiException implements Exception {
 }
 
 class SignInPage extends StatefulWidget {
-  const SignInPage({required this.onSignIn, required this.onPair, super.key});
+  const SignInPage({
+    required this.onSignIn,
+    required this.onPair,
+    this.trustedHost,
+    this.trustedFingerprint,
+    super.key,
+  });
   final Future<void> Function(
     String host,
     String fingerprint,
@@ -694,6 +747,8 @@ class SignInPage extends StatefulWidget {
     Map<String, dynamic> result,
   )
   onPair;
+  final String? trustedHost;
+  final String? trustedFingerprint;
 
   @override
   State<SignInPage> createState() => _SignInPageState();
@@ -701,16 +756,17 @@ class SignInPage extends StatefulWidget {
 
 class _SignInPageState extends State<SignInPage> {
   final _formKey = GlobalKey<FormState>();
-  final _host = TextEditingController(text: 'https://');
   final _fingerprint = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
   bool _discovering = true;
-  bool _showManualHost = false;
   bool _pinConfirmed = false;
+  bool _discoveryInProgress = false;
   bool? _accountConfigured;
+  Timer? _retryDiscoveryTimer;
   String? _detectedHost;
+  String _networkHint = 'Checking the phone network…';
   String _discoveryMessage = 'Searching for PulseDeck host…';
   String? _error;
 
@@ -722,7 +778,7 @@ class _SignInPageState extends State<SignInPage> {
 
   @override
   void dispose() {
-    _host.dispose();
+    _retryDiscoveryTimer?.cancel();
     _fingerprint.dispose();
     _username.dispose();
     _password.dispose();
@@ -808,6 +864,10 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   Future<String?> _discoverHost() async {
+    if (_discoveryInProgress) return _detectedHost;
+    _discoveryInProgress = true;
+    _retryDiscoveryTimer?.cancel();
+    await _refreshPhoneNetworkHint();
     if (mounted) {
       setState(() {
         _discovering = true;
@@ -817,6 +877,46 @@ class _SignInPageState extends State<SignInPage> {
 
     String? foundHost;
     try {
+      final rememberedHost = widget.trustedHost?.trim() ?? '';
+      final rememberedFingerprint = _normalizeFingerprint(
+        widget.trustedFingerprint ?? '',
+      );
+      final rememberedUri = Uri.tryParse(rememberedHost);
+      final rememberedEndpointIsValid =
+          rememberedUri != null &&
+          rememberedUri.scheme == 'https' &&
+          rememberedUri.userInfo.isEmpty &&
+          rememberedUri.hasAuthority &&
+          rememberedUri.port == _phoneApiPort &&
+          _validFingerprint(rememberedFingerprint);
+      if (rememberedEndpointIsValid) {
+        final statusClient = PulseDeckApi(
+          rememberedHost,
+          certificateFingerprint: rememberedFingerprint,
+        );
+        try {
+          final body = await statusClient.accountStatus().timeout(
+            const Duration(seconds: 3),
+          );
+          foundHost = rememberedHost;
+          if (mounted) {
+            setState(() {
+              _detectedHost = rememberedHost;
+              _fingerprint.text = rememberedFingerprint;
+              _accountConfigured = body['account_configured'] == true;
+              _discoveryMessage = Uri.parse(rememberedHost).host == '127.0.0.1'
+                  ? 'PC connected Â· USB'
+                  : 'PC connected Â· Wi-Fi';
+              _pinConfirmed = true;
+            });
+          }
+          return foundHost;
+        } catch (_) {
+          // The PC may have moved networks. Continue through local discovery.
+        } finally {
+          statusClient.close();
+        }
+      }
       final candidate = await discoverPulseDeckHost();
       if (candidate != null) {
         foundHost = candidate.host;
@@ -841,74 +941,68 @@ class _SignInPageState extends State<SignInPage> {
             _discoveryMessage = Uri.parse(foundHost!).host == '127.0.0.1'
                 ? 'Host connected · USB'
                 : 'Host connected · Wi-Fi';
-            if (_host.text.trim() == 'https://') _host.text = foundHost!;
+            _pinConfirmed = false;
           });
         }
       }
+    } catch (_) {
+      // Keep the sign-in page available if a network interface changes mid-query.
     } finally {
+      _discoveryInProgress = false;
       if (mounted) {
         setState(() {
           _discovering = false;
           if (foundHost == null) {
             _accountConfigured = null;
-            _discoveryMessage = 'PulseDeck host offline · retrying';
+            _detectedHost = null;
+            _fingerprint.clear();
+            _pinConfirmed = false;
+            _discoveryMessage = 'PC not found Â· scan the Windows QR code';
           }
         });
+        if (foundHost == null) {
+          _retryDiscoveryTimer = Timer(
+            const Duration(seconds: 8),
+            () => _discoverHost(),
+          );
+        }
       }
     }
     return foundHost;
   }
 
-  void _enableManualHostEntry() {
-    setState(() {
-      _showManualHost = true;
-      _host.clear();
-      _fingerprint.clear();
-      _pinConfirmed = false;
-      _error = null;
-      _discoveryMessage = 'Enter the address and fingerprint shown on the PC';
-    });
-  }
-
-  String? _validateHost(String? value) {
-    final input = value?.trim() ?? '';
-    final uri = Uri.tryParse(input);
-    if (uri == null ||
-        !uri.hasAuthority ||
-        uri.userInfo.isNotEmpty ||
-        uri.host.isEmpty ||
-        uri.scheme != 'https' ||
-        (uri.path.isNotEmpty && uri.path != '/') ||
-        uri.hasQuery ||
-        uri.hasFragment) {
-      return 'Use the HTTPS PC address, for example https://192.168.1.20:8002';
+  Future<void> _refreshPhoneNetworkHint() async {
+    try {
+      final transports = await Connectivity().checkConnectivity();
+      final hasWifi = transports.contains(ConnectivityResult.wifi);
+      final hasEthernet = transports.contains(ConnectivityResult.ethernet);
+      final hasMobile = transports.contains(ConnectivityResult.mobile);
+      final hint = hasWifi || hasEthernet
+          ? 'Phone is on the local network. A wired PC connection works when both devices can reach each other.'
+          : hasMobile
+          ? 'Phone is on mobile data. Join the same Wi-Fi/LAN as the PC; a private PC address cannot be reached over LTE.'
+          : 'Connect the phone to Wi-Fi or USB so it can reach the PC.';
+      if (mounted) setState(() => _networkHint = hint);
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _networkHint =
+              'Connect the phone and PC to the same local network.',
+        );
+      }
     }
-    if (uri.scheme != 'https') {
-      return 'PulseDeck phone connections require HTTPS.';
-    }
-    return null;
-  }
-
-  bool _isPrivateHost(String host) {
-    if (host == 'localhost' || host.endsWith('.local')) return true;
-    final address = InternetAddress.tryParse(host);
-    if (address == null) return false;
-    final bytes = address.rawAddress;
-    if (address.type == InternetAddressType.IPv4) {
-      return bytes[0] == 10 ||
-          (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
-          (bytes[0] == 192 && bytes[1] == 168) ||
-          (bytes[0] == 169 && bytes[1] == 254) ||
-          bytes[0] == 127;
-    }
-    return address.isLoopback ||
-        address.isLinkLocal ||
-        (bytes.isNotEmpty && (bytes[0] & 0xFE) == 0xFC);
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final host = _host.text.trim().replaceFirst(RegExp(r'/+$'), '');
+    final host = _detectedHost;
+    if (host == null) {
+      setState(
+        () => _error =
+            'PulseDeck is offline. Retry discovery or scan the PC QR code.',
+      );
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -922,7 +1016,7 @@ class _SignInPageState extends State<SignInPage> {
       }
       if (!_validFingerprint(fingerprint)) {
         throw const ApiException(
-          'Enter the SHA-256 certificate fingerprint shown in PulseDeck on your PC.',
+          'PulseDeck did not provide a valid security fingerprint. Retry discovery or scan the PC QR code.',
         );
       }
       final api = PulseDeckApi(host, certificateFingerprint: fingerprint);
@@ -943,8 +1037,8 @@ class _SignInPageState extends State<SignInPage> {
         });
       }
       if (!accountExists) {
-        throw ApiException(
-          'No account is set up at $host. If you already created an account, change the PC address to the PC where you created it.',
+        throw const ApiException(
+          'No account is set up on this PC. Create your PulseDeck account on the Windows app first.',
         );
       }
       await widget.onSignIn(
@@ -965,6 +1059,7 @@ class _SignInPageState extends State<SignInPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: _background,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -974,71 +1069,86 @@ class _SignInPageState extends State<SignInPage> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color(0xFF0B0E14),
-                  Color(0xFF080A0F),
-                  Color(0xFF090A10),
+                  Color(0xFF17141B),
+                  Color(0xFF111218),
+                  Color(0xFF0C0D12),
                 ],
-                stops: [0, 0.48, 1],
+                stops: [0, 0.42, 1],
               ),
             ),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: RadialGradient(
-                center: Alignment(0, -1.25),
-                radius: 1.35,
-                colors: [Color(0x33204B5B), Color(0x00080A0F)],
+                center: Alignment(-0.9, -0.8),
+                radius: 1.15,
+                colors: [Color(0x287F659B), Color(0x000C0D12)],
                 stops: [0, 1],
               ),
             ),
+          ),
+          const Positioned.fill(
+            child: CustomPaint(painter: _SignInGridPainter()),
           ),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 32,
+                  horizontal: 20,
+                  vertical: 16,
                 ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 448),
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xF014171F), Color(0xEB0E1016)],
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0x13FFFFFF)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x29000000),
-                          blurRadius: 55,
-                          offset: Offset(0, 18),
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final narrow = constraints.maxWidth < 680;
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xF014151B),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: const Color(0xFF39333F)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x33000000),
+                              blurRadius: 38,
+                              offset: Offset(0, 18),
+                            ),
+                          ],
                         ),
-                        BoxShadow(color: Color(0x06FFFFFF), blurRadius: 1),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildBrandHeader(),
-                        const SizedBox(height: 28),
-                        if (_accountConfigured == true || _showManualHost)
-                          _buildSignInForm()
-                        else if (_accountConfigured == false)
-                          _buildAccountSetupNotice()
-                        else
-                          _buildOfflineNotice(),
-                        if (_error != null) ...[
-                          const SizedBox(height: 16),
-                          _buildErrorMessage(_error!),
-                        ],
-                        const SizedBox(height: 22),
-                        _buildHostStatus(),
-                      ],
-                    ),
+                        child: narrow
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildSignInIntro(),
+                                  const Divider(
+                                    height: 1,
+                                    color: Color(0xFF2C2931),
+                                  ),
+                                  _buildAccessPanel(),
+                                ],
+                              )
+                            : IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(
+                                      flex: 5,
+                                      child: _buildSignInIntro(),
+                                    ),
+                                    const VerticalDivider(
+                                      width: 1,
+                                      color: Color(0xFF2C2931),
+                                    ),
+                                    Expanded(
+                                      flex: 6,
+                                      child: _buildAccessPanel(),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -1049,77 +1159,142 @@ class _SignInPageState extends State<SignInPage> {
     );
   }
 
-  Widget _buildBrandHeader() {
-    return Row(
+  Widget _buildSignInIntro() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFF8059), Color(0xFFFF3D00), Color(0xFFD83200)],
+        Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFB9A2D5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFD5C6E7)),
+              ),
+              child: const Icon(
+                Icons.graphic_eq_rounded,
+                color: Color(0xFF17141B),
+                size: 23,
+              ),
             ),
-            boxShadow: const [
-              BoxShadow(color: Color(0x32FF3D00), blurRadius: 22),
-            ],
-          ),
-          child: const Icon(Icons.monitor_heart_outlined, color: Colors.white),
-        ),
-        const SizedBox(width: 11),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+            const SizedBox(width: 11),
+            const Text.rich(
+              TextSpan(
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 2.2,
+                  color: Color(0xFFF1EDF5),
+                ),
                 children: [
-                  Text.rich(
-                    TextSpan(
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2.1,
-                      ),
-                      children: [
-                        TextSpan(text: 'PULSE'),
-                        TextSpan(
-                          text: 'DECK',
-                          style: TextStyle(color: Color(0xFFFF6033)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Icon(Icons.key_outlined, size: 12, color: Color(0xFFFF987A)),
-                  SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'SECURE ACCESS',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                        color: Color(0xFFFF987A),
-                      ),
-                    ),
+                  TextSpan(text: 'PULSE'),
+                  TextSpan(
+                    text: 'DECK',
+                    style: TextStyle(color: Color(0xFFB9A2D5)),
                   ),
                 ],
               ),
-              SizedBox(height: 3),
-              Text(
-                'Sign in to PulseDeck',
-                style: TextStyle(fontSize: 11, color: Color(0xFFB2B2B8)),
-              ),
-            ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 27),
+        const Text(
+          'Your PC,\nwithin reach.',
+          style: TextStyle(
+            fontSize: 27,
+            height: 1.08,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.7,
+            color: Color(0xFFF2EFF4),
           ),
         ),
+        const SizedBox(height: 11),
+        const Text(
+          'Connect to your PulseDeck deck over your local network. The PC can use Ethernet while your phone stays on Wi-Fi.',
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.65,
+            color: Color(0xFFAAA4B0),
+          ),
+        ),
+        const SizedBox(height: 21),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _scanPairingCode,
+          icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+          label: const Text('Scan pairing code'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFECE5F4),
+            backgroundColor: const Color(0x1FB9A2D5),
+            side: const BorderSide(color: Color(0xFF665675)),
+            minimumSize: const Size.fromHeight(42),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(11),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 7),
+        const Text(
+          'Use the QR code in the Windows editor.',
+          style: TextStyle(fontSize: 9, color: Color(0xFF817A89)),
+        ),
+        const SizedBox(height: 17),
+        _buildHostStatus(),
       ],
-    );
-  }
+    ),
+  );
+
+  Widget _buildAccessPanel() => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 25, 24, 22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text(
+          'ACCOUNT',
+          style: TextStyle(
+            fontSize: 9,
+            letterSpacing: 1.6,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFFA99AB8),
+          ),
+        ),
+        const SizedBox(height: 7),
+        const Text(
+          'Sign in',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.3,
+            color: Color(0xFFF0EDF3),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Use the account saved on your PulseDeck PC.',
+          style: TextStyle(fontSize: 10, color: Color(0xFF96909D)),
+        ),
+        const SizedBox(height: 17),
+        if (_accountConfigured == true)
+          _buildSignInForm()
+        else if (_accountConfigured == false)
+          _buildAccountSetupNotice()
+        else
+          _buildOfflineNotice(),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          _buildErrorMessage(_error!),
+        ],
+      ],
+    ),
+  );
 
   Widget _buildSignInForm() {
     return Form(
@@ -1159,7 +1334,7 @@ class _SignInPageState extends State<SignInPage> {
               child: TextButton(
                 onPressed: _showPasswordResetInfo,
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFFF987A),
+                  foregroundColor: const Color(0xFFD5C6E7),
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   minimumSize: const Size(0, 36),
                   textStyle: const TextStyle(
@@ -1171,105 +1346,12 @@ class _SignInPageState extends State<SignInPage> {
               ),
             ),
           ],
-          if (_showManualHost) ...[
-            const SizedBox(height: 8),
-            _buildFieldLabel('PC address'),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _host,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              textCapitalization: TextCapitalization.none,
-              style: const TextStyle(fontSize: 12, color: Color(0xFFE4E4E7)),
-              decoration: _webInputDecoration(
-                hintText: 'https://192.168.1.20:8002',
-              ),
-              validator: _validateHost,
-            ),
+          if (_detectedHost != null) ...[
             const SizedBox(height: 10),
-            _buildFieldLabel('PC certificate SHA-256'),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _fingerprint,
-              autocorrect: false,
-              onChanged: (_) {
-                if (_pinConfirmed) setState(() => _pinConfirmed = false);
-              },
-              style: const TextStyle(
-                fontSize: 11,
-                color: Color(0xFFE4E4E7),
-                fontFamily: 'monospace',
-              ),
-              decoration: _webInputDecoration(
-                hintText: 'Shown in PulseDeck on your PC',
-              ),
-              validator: (value) => _validFingerprint(value ?? '')
-                  ? null
-                  : 'Enter the 64-character fingerprint shown on the PC.',
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Compare this fingerprint with the Connection screen on your PC before signing in.',
-              style: TextStyle(fontSize: 10, color: Color(0xFF85858E)),
-            ),
+            _buildSecurityConfirmation(),
           ],
-          if (!_showManualHost) ...[
-            const SizedBox(height: 10),
-            _buildFieldLabel('PC certificate SHA-256'),
-            const SizedBox(height: 6),
-            TextFormField(
-              controller: _fingerprint,
-              autocorrect: false,
-              onChanged: (_) {
-                if (_pinConfirmed) setState(() => _pinConfirmed = false);
-              },
-              style: const TextStyle(
-                fontSize: 11,
-                color: Color(0xFFE4E4E7),
-                fontFamily: 'monospace',
-              ),
-              decoration: _webInputDecoration(
-                hintText: 'Shown in PulseDeck on your PC',
-              ),
-              validator: (value) => _validFingerprint(value ?? '')
-                  ? null
-                  : 'Enter the 64-character fingerprint shown on the PC.',
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Compare this fingerprint with the Connection screen on your PC before signing in.',
-              style: TextStyle(fontSize: 10, color: Color(0xFF85858E)),
-            ),
-          ],
-          CheckboxListTile(
-            value: _pinConfirmed,
-            onChanged: (value) =>
-                setState(() => _pinConfirmed = value ?? false),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text(
-              'I checked this fingerprint on my PC',
-              style: TextStyle(fontSize: 11, color: Color(0xFFB0B0B5)),
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _scanPairingCode,
-            icon: const Icon(Icons.qr_code_scanner, size: 17),
-            label: const Text('Pair with QR code'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFE4E4E7),
-              side: const BorderSide(color: Color(0x25FFFFFF)),
-              minimumSize: const Size.fromHeight(42),
-              textStyle: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
           const SizedBox(height: 10),
-          _buildGradientSignInButton(),
+          _buildSignInButton(),
         ],
       ),
     );
@@ -1287,6 +1369,57 @@ class _SignInPageState extends State<SignInPage> {
     ),
   );
 
+  Widget _buildSecurityConfirmation() {
+    final fingerprint = _normalizeFingerprint(_fingerprint.text);
+    final displayFingerprint = fingerprint.length == 64
+        ? '${fingerprint.substring(0, 32)}\n${fingerprint.substring(32)}'
+        : 'Waiting for the PC security fingerprint';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF201C27),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF40354E)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'PC certificate',
+            style: TextStyle(
+              fontSize: 10,
+              color: Color(0xFFBDB1CD),
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            displayFingerprint,
+            style: const TextStyle(
+              fontSize: 9,
+              height: 1.45,
+              letterSpacing: 0.15,
+              color: Color(0xFFD9D0E4),
+              fontFamily: 'monospace',
+            ),
+          ),
+          CheckboxListTile(
+            value: _pinConfirmed,
+            onChanged: (value) =>
+                setState(() => _pinConfirmed = value ?? false),
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text(
+              'I checked this on my PC',
+              style: TextStyle(fontSize: 10, color: Color(0xFFBDB7C6)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   InputDecoration _webInputDecoration({String? hintText}) => InputDecoration(
     hintText: hintText,
     hintStyle: const TextStyle(color: Color(0xFF52525B), fontSize: 12),
@@ -1300,7 +1433,7 @@ class _SignInPageState extends State<SignInPage> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: const BorderSide(color: Color(0x99FF6133)),
+      borderSide: const BorderSide(color: Color(0xFFB9A2D5)),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
@@ -1312,32 +1445,15 @@ class _SignInPageState extends State<SignInPage> {
     ),
   );
 
-  Widget _buildGradientSignInButton() => SizedBox(
+  Widget _buildSignInButton() => SizedBox(
     height: 44,
     child: Material(
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [Color(0xFFFF744C), Color(0xFFFF3D00), Color(0xFFD83200)],
-            stops: [0, 0.58, 1],
-          ),
+          color: const Color(0xFFB9A2D5),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0x52FF9E7E)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x38FF3D00),
-              blurRadius: 22,
-              offset: Offset(0, 7),
-            ),
-            BoxShadow(
-              color: Color(0x1FFFFFFF),
-              blurRadius: 0,
-              offset: Offset(0, 1),
-            ),
-          ],
+          border: Border.all(color: const Color(0xFFD8CBE7)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -1348,13 +1464,13 @@ class _SignInPageState extends State<SignInPage> {
                     dimension: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: Color(0xFF17141B),
                     ),
                   )
-                : Text(
+                : const Text(
                     'Sign in',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: Color(0xFF17141B),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1365,27 +1481,33 @@ class _SignInPageState extends State<SignInPage> {
     ),
   );
 
-  Widget _buildAccountSetupNotice() => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      border: Border.all(color: const Color(0x14FFFFFF)),
-      borderRadius: BorderRadius.circular(12),
-      color: const Color(0x08FFFFFF),
+  Widget _buildAccountSetupNotice() => DecoratedBox(
+    decoration: const BoxDecoration(
+      border: Border.fromBorderSide(BorderSide(color: Color(0x14FFFFFF))),
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      color: Color(0x08FFFFFF),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'No account was found on this PC.',
-          style: TextStyle(fontSize: 13, color: Color(0xFFE4E4E7)),
-        ),
-        SizedBox(height: 8),
-        Text(
-          'If you already have an account, this may be the wrong PC. Change the PC address below to the computer where you created it. Otherwise, create your PulseDeck account on the PC first.',
-          style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF85858E)),
-        ),
-        SizedBox(height: 8),
-      ],
+    child: const Padding(
+      padding: EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'No account was found on this PC.',
+            style: TextStyle(fontSize: 13, color: Color(0xFFE4E4E7)),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Create your PulseDeck account in the Windows app first, then scan its pairing code here.',
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.6,
+              color: Color(0xFF85858E),
+            ),
+          ),
+          SizedBox(height: 8),
+        ],
+      ),
     ),
   );
 
@@ -1396,17 +1518,26 @@ class _SignInPageState extends State<SignInPage> {
       borderRadius: BorderRadius.circular(12),
       color: const Color(0x08FFFFFF),
     ),
-    child: const Column(
+    child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Sign in with your PulseDeck username and password.',
+          'Waiting for your PulseDeck PC.',
           style: TextStyle(fontSize: 13, height: 1.5, color: Color(0xFFE4E4E7)),
         ),
         SizedBox(height: 8),
         Text(
-          'Connect this phone to the same local network as your PC. Wi-Fi on the phone and Ethernet on the PC work together.',
-          style: TextStyle(fontSize: 11, height: 1.6, color: Color(0xFF85858E)),
+          _networkHint,
+          style: const TextStyle(
+            fontSize: 11,
+            height: 1.6,
+            color: Color(0xFFD0C3DD),
+          ),
+        ),
+        const SizedBox(height: 7),
+        const Text(
+          'Keep this app open while it searches. If it stays offline, scan the single QR code in the Windows editor.',
+          style: TextStyle(fontSize: 10, height: 1.5, color: Color(0xFF85858E)),
         ),
       ],
     ),
@@ -1451,7 +1582,7 @@ class _SignInPageState extends State<SignInPage> {
               size: 14,
               color: _detectedHost != null
                   ? const Color(0xFF79D6A4)
-                  : const Color(0xFFFF8A6A),
+                  : const Color(0xFFB9A2D5),
             ),
           const SizedBox(width: 8),
           Expanded(
@@ -1469,7 +1600,7 @@ class _SignInPageState extends State<SignInPage> {
             TextButton(
               onPressed: _discoverHost,
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFFFF987A),
+                foregroundColor: const Color(0xFFD5C6E7),
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 textStyle: const TextStyle(
@@ -1481,24 +1612,6 @@ class _SignInPageState extends State<SignInPage> {
             ),
         ],
       ),
-      if (!_showManualHost && !_discovering)
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _enableManualHostEntry,
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF85858E),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              minimumSize: const Size(0, 32),
-              textStyle: const TextStyle(fontSize: 10),
-            ),
-            child: Text(
-              _detectedHost == null
-                  ? 'Enter PC address manually'
-                  : 'Change PC address',
-            ),
-          ),
-        ),
     ],
   );
 
@@ -1526,6 +1639,31 @@ class PairingQrScannerPage extends StatefulWidget {
 
   @override
   State<PairingQrScannerPage> createState() => _PairingQrScannerPageState();
+}
+
+class _SignInGridPainter extends CustomPainter {
+  const _SignInGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dots = Paint()..color = const Color(0x1BB9A2D5);
+    for (double y = 15; y < size.height; y += 28) {
+      for (double x = 15; x < size.width; x += 28) {
+        canvas.drawCircle(Offset(x, y), 0.75, dots);
+      }
+    }
+    final seam = Paint()
+      ..color = const Color(0x148F7BA6)
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(size.width * 0.08, size.height * 0.92),
+      Offset(size.width * 0.34, size.height * 0.08),
+      seam,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SignInGridPainter oldDelegate) => false;
 }
 
 class _PairingQrScannerPageState extends State<PairingQrScannerPage> {
@@ -1595,7 +1733,6 @@ class _WebDashboardState extends State<WebDashboard>
   final _battery = Battery();
   final _connectivity = Connectivity();
   final _peripheral = FlutterBlePeripheral();
-  final _imagePicker = ImagePicker();
   final _presenceStatus = ValueNotifier<String>(
     'Waiting for phone details to sync',
   );
@@ -1988,72 +2125,6 @@ class _WebDashboardState extends State<WebDashboard>
         : 'USB route unavailable · connect USB and enable ADB reverse on the PC';
   }
 
-  Future<void> _chooseWallpaper() async {
-    final image = await _imagePicker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      maxHeight: 1000,
-      imageQuality: 75,
-    );
-    if (image == null) return;
-    final bytes = await image.readAsBytes();
-    if (bytes.length > 1_500_000) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Choose an image smaller than 1.5 MB.')),
-        );
-      }
-      return;
-    }
-    final mimeType =
-        bytes.length >= 12 &&
-            bytes[0] == 0x89 &&
-            bytes[1] == 0x50 &&
-            bytes[2] == 0x4e &&
-            bytes[3] == 0x47
-        ? 'image/png'
-        : bytes.length >= 12 &&
-              bytes[0] == 0xff &&
-              bytes[1] == 0xd8 &&
-              bytes[2] == 0xff
-        ? 'image/jpeg'
-        : bytes.length >= 12 &&
-              utf8.decode(bytes.sublist(8, 12), allowMalformed: true) == 'WEBP'
-        ? 'image/webp'
-        : null;
-    if (mimeType == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Choose a JPEG, PNG, or WebP image.')),
-        );
-      }
-      return;
-    }
-    final api = PulseDeckApi(
-      widget.session.host,
-      certificateFingerprint: widget.session.certificateFingerprint,
-    );
-    try {
-      await api.uploadWallpaper(
-        widget.session.token,
-        'data:$mimeType;base64,${base64Encode(bytes)}',
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Wallpaper shared with your PC.')),
-        );
-      }
-    } on Object catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not share wallpaper: $error')),
-        );
-      }
-    } finally {
-      api.close();
-    }
-  }
-
   Future<void> _showPhoneTools() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -2076,7 +2147,7 @@ class _WebDashboardState extends State<WebDashboard>
               ),
               const SizedBox(height: 5),
               const Text(
-                'Dashboard route and phone presence sync automatically. Select an image from Photos when you want to share a wallpaper preview.',
+                'Dashboard route and phone presence sync automatically.',
                 style: TextStyle(color: Colors.white60, fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -2126,15 +2197,6 @@ class _WebDashboardState extends State<WebDashboard>
                     fontSize: 11,
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  unawaited(_chooseWallpaper());
-                },
-                icon: const Icon(Icons.wallpaper_outlined),
-                label: const Text('Share a wallpaper with the PC'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -2377,7 +2439,7 @@ class _WebDashboardState extends State<WebDashboard>
       await _controller.runJavaScript('''
         window.__pulsedeckAppVisible = ${_isForeground ? 'true' : 'false'};
         document.dispatchEvent(new Event('visibilitychange'));
-        localStorage.setItem('pulsedeck-mobile-api-base', $apiBase);
+        localStorage.setItem('pulsedeck-native-api-base', $apiBase);
         localStorage.setItem('pulsedeck-mobile-connection-route', $connectionRoute);
         localStorage.setItem('pulsedeck-mobile-proxy-key', $proxyKey);
         localStorage.setItem('pulsedeck-api-token', $token);

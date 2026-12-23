@@ -150,45 +150,6 @@ input:focus-visible {
   box-shadow: 0 18px 55px rgba(0,0,0,.16), inset 0 1px rgba(255,255,255,.025);
 }
 .phone-sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.phone-wallpaper-preview {
-  position: relative;
-  display: flex;
-  min-height: 215px;
-  aspect-ratio: 9 / 10;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  overflow: hidden;
-  border: 1px solid rgba(255,255,255,.12);
-  border-radius: 18px;
-  background: radial-gradient(ellipse at 50% 10%, rgba(185,162,213,.2), transparent 48%), linear-gradient(155deg, #242b3b 0%, #161b28 48%, #10131d 100%);
-  color: #9ca3af;
-  text-align: center;
-}
-.phone-wallpaper-preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.phone-wallpaper-glow { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; background: rgba(185,162,213,.13); filter: blur(40px); }
-.phone-wallpaper-preview > svg, .phone-wallpaper-preview > span:not(.phone-preview-status) { position: relative; z-index: 1; }
-.phone-wallpaper-preview > span:not(.phone-preview-status) { max-width: 180px; padding: 0 12px; font-size: 10px; line-height: 1.5; }
-.phone-preview-status {
-  position: absolute !important;
-  z-index: 2;
-  top: 11px;
-  left: 11px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 1px solid rgba(255,255,255,.1);
-  border-radius: 999px;
-  background: rgba(6,8,12,.72);
-  color: #a1a1aa;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: .1em;
-}
-.phone-preview-status.is-connected { color: #e5d8f2; }
-.phone-preview-status .status-led { width: 6px; height: 6px; }
 .phone-sidebar-device { display: flex; align-items: center; gap: 9px; }
 .phone-sidebar-device .connection-icon { width: 34px; height: 34px; }
 .phone-sidebar-device .connection-action { min-height: 30px; padding: 0 9px; font-size: 9px; }
@@ -305,7 +266,6 @@ input:focus-visible {
 @media (max-width: 900px) {
   .tauri-app-layout { grid-template-columns: minmax(0, 1fr); }
   .phone-link-sidebar { position: relative; top: auto; margin-top: 0; min-height: 0; max-height: none; }
-  .phone-wallpaper-preview { min-height: 120px; aspect-ratio: 2 / 1; }
   .phone-pair-card { margin-top: 0; }
 }
 .time-pane {
@@ -1664,28 +1624,31 @@ html:not([data-theme="light"]) body { background: #0d0e13; }
 
 .account-card {
   overflow: hidden;
-  border-color: rgba(255,97,51,.24) !important;
-  background: linear-gradient(145deg, rgba(25,23,24,.96), rgba(10,11,15,.97)) !important;
-  box-shadow: 0 24px 80px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.075), 0 0 34px rgba(169,139,207,.08) !important;
+  position: relative;
+  border-color: rgba(185,162,213,.23) !important;
+  background: linear-gradient(145deg, rgba(25,24,31,.98), rgba(15,16,22,.98)) !important;
+  box-shadow: 0 24px 64px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.045) !important;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .account-card * { font-family: inherit; }
-.account-card h1 { font-family: "Silkscreen", system-ui, sans-serif; }
+.account-card h1 { font-family: inherit; letter-spacing: .18em; }
+.account-card .account-intro-copy { max-width: 270px; margin-top: 22px; color: #a9a3af; font-size: 12px; line-height: 1.7; }
+.account-page-shell::before { position: fixed; inset: 0; z-index: 0; pointer-events: none; content: ""; opacity: .24; background-image: radial-gradient(rgba(196,174,220,.18) .7px, transparent .8px); background-size: 24px 24px; mask-image: linear-gradient(135deg, #000 0%, transparent 68%); }
+.account-page-shell::after { position: fixed; inset: 0; z-index: 0; pointer-events: none; content: ""; background: radial-gradient(ellipse at 18% 12%, rgba(132,103,161,.16), transparent 34%), radial-gradient(ellipse at 88% 84%, rgba(70,63,90,.13), transparent 40%); }
+.account-page-shell > .deck-orb { display: none; }
 .account-brand-line { display: flex; align-items: center; gap: 11px; }
-.account-secure-tag { display: inline-flex; align-items: center; gap: 5px; color: #d6c3eb; font-size: 8px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; }
-.account-secure-tag svg { width: 11px; height: 11px; }
 .account-card .account-subtitle { color: #b2b2b8; }
 .account-card .brand-mark { background: linear-gradient(145deg, #c4a9dd, #a98bcf 68%, #755b93) !important; color: #fff; }
 .account-card .brand-accent { color: #b9a2d5 !important; }
 .account-card .token-input { transition: border-color .18s ease, box-shadow .18s ease, transform .16s ease; }
-.account-card .token-input:focus { border-color: rgba(255,97,51,.6) !important; box-shadow: 0 0 0 3px rgba(169,139,207,.12); }
-.account-card .token-input:active { transform: scale(.99); }
+.account-card .token-input:focus { border-color: rgba(185,162,213,.65) !important; box-shadow: 0 0 0 3px rgba(169,139,207,.12); }
 .account-submit-button {
-  border: 1px solid rgba(255,158,126,.32);
-  background: linear-gradient(120deg, #c7adde, #a98bcf 58%, #755b93);
-  box-shadow: 0 7px 22px rgba(169,139,207,.22), inset 0 1px rgba(255,255,255,.28);
+  border: 1px solid rgba(218,204,235,.38);
+  background: #a98bcf;
+  color: #17141b !important;
+  box-shadow: 0 5px 16px rgba(169,139,207,.14);
 }
-.account-submit-button:hover:not(:disabled) { background: linear-gradient(120deg, #c7adde, #9273b4 58%, #755b93); box-shadow: 0 9px 26px rgba(169,139,207,.3), inset 0 1px rgba(255,255,255,.32); }
+.account-submit-button:hover:not(:disabled) { background: #c3add9; box-shadow: 0 6px 18px rgba(169,139,207,.22); }
 .account-forgot-button { display: block; margin: 0 0 12px auto; color: #d6c3eb; font-size: 11px; font-weight: 600; transition: color .16s ease, transform .16s ease; }
 .account-forgot-button:hover { color: #dccbed; }
 .account-forgot-button:active { transform: scale(.97); }
@@ -1699,6 +1662,16 @@ html:not([data-theme="light"]) body { background: #0d0e13; }
 .account-host-status.connected { color: #79d6a4; }
 .account-host-status.connected svg { filter: drop-shadow(0 0 5px rgba(105,214,164,.42)); }
 .account-host-status.offline { color: #c7adde; }
+.account-offline-copy { display: grid; gap: 11px; padding: 16px; border: 1px solid rgba(185,162,213,.14); border-radius: 13px; background: rgba(185,162,213,.045); color: #aaa4b0; font-size: 11px; line-height: 1.65; }
+.account-offline-copy p:first-child { display: flex; align-items: center; gap: 9px; color: #e2dce9; font-weight: 600; }
+.account-offline-copy svg { width: 16px; height: 16px; flex: 0 0 auto; color: #b9a2d5; }
+@media (min-width: 720px) {
+  .account-card { display: grid; grid-template-columns: minmax(210px, .72fr) minmax(300px, 1fr); align-items: start; column-gap: 36px; row-gap: 8px; padding: 32px !important; }
+  .account-card > :first-child { grid-column: 1; grid-row: 1 / span 3; display: block; margin: 0; }
+  .account-card > :not(:first-child) { grid-column: 2; }
+  .account-card .account-host-status { margin-top: 16px; }
+  .account-card .account-intro-copy { margin-top: 25px; }
+}
 
 .profile-page { position: relative; z-index: 1; }
 .profile-page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
@@ -2751,7 +2724,6 @@ h1, h2, h3, h4, h5, h6, .section-title { font-family: "Silkscreen", sans-serif; 
   .deck-shell .tauri-app-main .clock-orbit { width: min(100%, 112px); }
   .deck-shell .tauri-app-main .time-date-block { margin-top: 10px !important; }
   .deck-shell .phone-link-sidebar { gap: 10px; padding: 12px; }
-  .deck-shell .phone-wallpaper-preview { min-height: 140px; }
   .deck-shell .phone-data-note { display: none; }
 }
 

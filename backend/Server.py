@@ -135,8 +135,6 @@ os.makedirs(AUTH_DIR, exist_ok=True)
 AUTH_DB_PATH = os.path.join(AUTH_DIR, "accounts.sqlite3")
 PHONE_TLS_CERT_PATH = os.path.join(AUTH_DIR, "phone-api-cert.pem")
 PHONE_TLS_KEY_PATH = os.path.join(AUTH_DIR, "phone-api-key.dpapi")
-PHONE_WALLPAPER_DIR = os.path.join(AUTH_DIR, "phone-wallpapers")
-os.makedirs(PHONE_WALLPAPER_DIR, exist_ok=True)
 PHONE_DASHBOARD_SETTINGS_PATH = os.path.join(AUTH_DIR, "phone-dashboard.json")
 PHONE_DASHBOARD_SETTINGS_LOCK = threading.Lock()
 PHONE_DASHBOARD_SETTINGS_REVISION = 0
@@ -345,10 +343,6 @@ class PhoneTelemetry(BaseModel):
     signature: str = Field(min_length=64, max_length=64)
 
 
-class PhoneWallpaper(BaseModel):
-    data_url: str = Field(min_length=32, max_length=2_100_000)
-
-
 class PhoneDashboardSettings(BaseModel):
     layouts: dict[str, dict] = Field(default_factory=dict)
     launcher_apps: dict[str, list[str]] = Field(default_factory=dict)
@@ -384,7 +378,7 @@ def auth_db():
             "CREATE TABLE IF NOT EXISTS account_recovery_tokens (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL, purpose TEXT NOT NULL, email TEXT, created_at REAL NOT NULL, expires_at REAL NOT NULL)"
         )
         connection.execute(
-            "CREATE TABLE IF NOT EXISTS phone_details (device_id TEXT PRIMARY KEY, battery INTEGER, wifi_connected INTEGER, bluetooth_enabled INTEGER, connection_type TEXT, wallpaper_updated_at REAL, reported_at REAL)"
+            "CREATE TABLE IF NOT EXISTS phone_details (device_id TEXT PRIMARY KEY, battery INTEGER, wifi_connected INTEGER, bluetooth_enabled INTEGER, connection_type TEXT, reported_at REAL)"
         )
         session_columns = {row[1] for row in connection.execute("PRAGMA table_info(api_sessions)")}
         if "session_type" not in session_columns:
@@ -543,23 +537,35 @@ _mdns = None
 _mdns_service = None
 
 
+def _is_wireless_interface(name: str) -> bool:
+    normalized = name.casefold()
+    return any(marker in normalized for marker in ("wi-fi", "wifi", "wireless", "wlan"))
+
+
+def _private_ipv4_addresses_by_interface():
+    result = []
+    for interface_name, interface_addresses in psutil.net_if_addrs().items():
+        for address in interface_addresses:
+            if address.family != socket.AF_INET:
+                continue
+            try:
+                ip = ipaddress.ip_address(address.address)
+            except ValueError:
+                continue
+            if ip.is_private and not ip.is_loopback and not ip.is_link_local:
+                result.append((interface_name, str(ip)))
+    return result
+
+
 @app.on_event("startup")
 def advertise_pulsedeck_service():
     """Advertise the host on the local network so phones can find it without a scan."""
     global _mdns, _mdns_service
     if _mdns is not None:
         return
-    addresses = []
-    for interface_addresses in psutil.net_if_addrs().values():
-        for address in interface_addresses:
-            if address.family != socket.AF_INET:
-                continue
-            try:
-                local = ipaddress.ip_address(address.address)
-            except ValueError:
-                continue
-            if local.is_private and not local.is_loopback and not local.is_link_local:
-                addresses.append(socket.inet_aton(address.address))
+    local_addresses = _private_ipv4_addresses_by_interface()
+    local_addresses.sort(key=lambda item: (not _is_wireless_interface(item[0]), item[0].casefold(), item[1]))
+    addresses = [socket.inet_aton(address) for _, address in local_addresses]
     if not addresses:
         return
     service_type = "_pulsedeck._tcp.local."
@@ -650,7 +656,7 @@ def _enforce_phone_api_scope(token_hash: str, request: Request):
         ("GET", "/api/sports/football/teams"), ("GET", "/api/sports/football/score"),
         ("GET", "/api/sports/cricket/score"),
         ("POST", "/api/auth/logout"), ("POST", "/api/phones/presence"),
-        ("POST", "/api/phones/wallpaper"), ("POST", "/api/media"),
+        ("POST", "/api/media"),
         ("POST", "/api/volume"), ("POST", "/api/hotkey"),
         ("POST", "/api/apps/open"),
         ("POST", "/api/integrations/obs/action"),
@@ -760,13 +766,26 @@ def normalize_phone_dashboard_settings(payload: PhoneDashboardSettings):
         visible = layout.get("visible", PHONE_DASHBOARD_DEFAULT_ORDER)
         if not isinstance(order, list) or not isinstance(visible, list):
             raise HTTPException(status_code=422, detail="Phone dashboard card settings must be lists")
-        if len(order) > len(PHONE_DASHBOARD_SECTIONS) or len(visible) < 1 or len(visible) > len(PHONE_DASHBOARD_SECTIONS):
-            raise HTTPException(status_code=422, detail=f"Choose between one and {len(PHONE_DASHBOARD_SECTIONS)} phone dashboard cards")
         if any(not isinstance(section, str) or section not in PHONE_DASHBOARD_SECTIONS for section in order + visible):
             raise HTTPException(status_code=422, detail="Unknown phone dashboard card")
         clean_order = list(dict.fromkeys(order))
         clean_order.extend(section for section in PHONE_DASHBOARD_DEFAULT_ORDER if section not in clean_order)
         clean_visible = list(dict.fromkeys(visible))
+        if not clean_visible:
+            # Repair stale layouts from older editor builds. The selected page
+            # is authoritative when it has a usable widget list; otherwise
+            # restore the standard cards so one old workspace cannot block all
+            # dashboard saves.
+            pages_candidate = layout.get("pages", [])
+            active_id = layout.get("active_page")
+            active_page = next((page for page in pages_candidate if isinstance(page, dict) and page.get("id") == active_id), None) if isinstance(pages_candidate, list) else None
+            page_visible = active_page.get("visible") if isinstance(active_page, dict) else None
+            if isinstance(page_visible, list) and all(isinstance(section, str) and section in PHONE_DASHBOARD_SECTIONS for section in page_visible):
+                clean_visible = list(dict.fromkeys(page_visible))
+            if not clean_visible:
+                clean_visible = list(PHONE_DASHBOARD_DEFAULT_ORDER)
+        if len(clean_order) > len(PHONE_DASHBOARD_SECTIONS) or not 1 <= len(clean_visible) <= len(PHONE_DASHBOARD_SECTIONS):
+            raise HTTPException(status_code=422, detail=f"Choose between one and {len(PHONE_DASHBOARD_SECTIONS)} phone dashboard cards")
         if any(section not in clean_order for section in clean_visible):
             raise HTTPException(status_code=422, detail="Visible cards must be in the phone dashboard order")
         normalized = {"order": clean_order, "visible": clean_visible}
@@ -1973,18 +1992,31 @@ def get_connect_info():
         public_url = urllib.parse.urlparse(FRONTEND_PUBLIC_URL)
         urls = [FRONTEND_PUBLIC_URL] if public_url.scheme == "https" else []
     else:
-        addresses = set()
-        for interface_addresses in psutil.net_if_addrs().values():
-            for address in interface_addresses:
-                if address.family != socket.AF_INET:
-                    continue
-                try:
-                    ip = ipaddress.ip_address(address.address)
-                except ValueError:
-                    continue
-                if ip.is_private and not ip.is_loopback and not ip.is_link_local:
-                    addresses.add(str(ip))
-        urls = [f"https://{address}:{int(os.getenv('PHONE_API_PORT', '8002'))}" for address in sorted(addresses)]
+        interface_addresses = _private_ipv4_addresses_by_interface()
+        addresses = {address for _, address in interface_addresses}
+        wireless_addresses = sorted(
+            address for interface_name, address in interface_addresses
+            if _is_wireless_interface(interface_name)
+        )
+        preferred_address = None
+        try:
+            # Ask Windows which interface it would use for an outbound route.
+            # UDP connect only selects a route; it does not send a packet.
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route_probe:
+                route_probe.connect(("8.8.8.8", 53))
+                route_address = route_probe.getsockname()[0]
+                if route_address in addresses:
+                    preferred_address = route_address
+        except OSError:
+            pass
+        # Prefer the PC's Wi-Fi address when both Wi-Fi and Ethernet are active.
+        # A phone on the same router can then reach the address it uses itself,
+        # even when Windows routes outbound traffic over the wired adapter.
+        selected_address = wireless_addresses[0] if wireless_addresses else preferred_address
+        if selected_address not in addresses:
+            selected_address = preferred_address
+        selected_addresses = [selected_address] if selected_address else sorted(addresses)[:1]
+        urls = [f"https://{address}:{int(os.getenv('PHONE_API_PORT', '8002'))}" for address in selected_addresses]
     return {
         "urls": urls,
         "server_instance_id": SERVER_INSTANCE_ID,
@@ -2441,55 +2473,6 @@ def update_phone_presence(
     return {"status": "updated", "device_id": device_id}
 
 
-@app.post("/api/phones/wallpaper")
-def upload_phone_wallpaper(
-    payload: PhoneWallpaper,
-    username: str = Depends(require_token),
-    x_api_token: str | None = Header(default=None),
-):
-    token_hash, device_id = require_phone_device(username, x_api_token)
-    match = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]*={0,2})", payload.data_url)
-    if not match:
-        raise HTTPException(status_code=422, detail="Choose a JPEG, PNG, or WebP image")
-    extension = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}[match.group(1)]
-    try:
-        image_bytes = base64.b64decode(match.group(2), validate=True)
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail="The wallpaper image could not be read") from error
-    if not image_bytes or len(image_bytes) > 1_500_000:
-        raise HTTPException(status_code=413, detail="Choose an image smaller than 1.5 MB")
-    valid_header = (
-        (extension == ".jpg" and image_bytes.startswith(b"\xff\xd8\xff"))
-        or (extension == ".png" and image_bytes.startswith(b"\x89PNG\r\n\x1a\n"))
-        or (extension == ".webp" and image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP")
-    )
-    if not valid_header:
-        raise HTTPException(status_code=422, detail="The selected file is not a supported image")
-
-    for old_extension in (".jpg", ".png", ".webp"):
-        old_path = os.path.join(PHONE_WALLPAPER_DIR, f"{device_id}{old_extension}")
-        if os.path.isfile(old_path):
-            try:
-                os.remove(old_path)
-            except OSError:
-                pass
-    filename = f"{device_id}{extension}"
-    image_path = os.path.join(PHONE_WALLPAPER_DIR, filename)
-    temp_path = image_path + ".tmp"
-    with open(temp_path, "wb") as image_file:
-        image_file.write(image_bytes)
-    os.replace(temp_path, image_path)
-    updated_at = time.time()
-    with auth_db() as connection:
-        connection.execute(
-            "INSERT INTO phone_details (device_id, wallpaper_updated_at, reported_at) VALUES (?, ?, ?) "
-            "ON CONFLICT(device_id) DO UPDATE SET wallpaper_updated_at=excluded.wallpaper_updated_at, reported_at=excluded.reported_at",
-            (device_id, updated_at, updated_at),
-        )
-        connection.execute("UPDATE api_sessions SET last_seen = ? WHERE token_hash = ?", (updated_at, token_hash))
-    return {"status": "uploaded", "updated_at": updated_at}
-
-
 @app.post("/api/phones/ble-presence")
 def update_phone_ble_presence(
     payload: PhoneTelemetry,
@@ -2534,7 +2517,7 @@ def get_connected_phones(username: str = Depends(require_pc_session)):
     now = time.time()
     with auth_db() as connection:
         rows = connection.execute(
-            "SELECT s.device_id, s.device_name, s.created_at, s.last_seen, d.battery, d.wifi_connected, d.bluetooth_enabled, d.connection_type, d.wallpaper_updated_at, d.reported_at FROM api_sessions s LEFT JOIN phone_details d ON d.device_id = s.device_id WHERE s.username = ? AND s.session_type = 'phone' ORDER BY s.created_at DESC",
+            "SELECT s.device_id, s.device_name, s.created_at, s.last_seen, d.battery, d.wifi_connected, d.bluetooth_enabled, d.connection_type, d.reported_at FROM api_sessions s LEFT JOIN phone_details d ON d.device_id = s.device_id WHERE s.username = ? AND s.session_type = 'phone' ORDER BY s.created_at DESC",
             (username,),
         ).fetchall()
     return {
@@ -2549,31 +2532,11 @@ def get_connected_phones(username: str = Depends(require_pc_session)):
                 "wifi_connected": None if row[5] is None else bool(row[5]),
                 "bluetooth_enabled": None if row[6] is None else bool(row[6]),
                 "connection_type": row[7],
-                "wallpaper_updated_at": row[8],
-                "presence_updated_at": row[9],
-                "has_wallpaper": row[8] is not None,
+                "presence_updated_at": row[8],
             }
             for row in rows
         ]
     }
-
-
-@app.get("/api/phones/{device_id}/wallpaper")
-def get_phone_wallpaper(device_id: str, username: str = Depends(require_pc_session)):
-    if not re.fullmatch(r"[a-f0-9]{32}", device_id):
-        raise HTTPException(status_code=404, detail="Wallpaper not found")
-    with auth_db() as connection:
-        row = connection.execute(
-            "SELECT 1 FROM api_sessions WHERE username = ? AND session_type = 'phone' AND device_id = ?",
-            (username, device_id),
-        ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Wallpaper not found")
-    for extension, media_type in ((".jpg", "image/jpeg"), (".png", "image/png"), (".webp", "image/webp")):
-        path = os.path.join(PHONE_WALLPAPER_DIR, f"{device_id}{extension}")
-        if os.path.isfile(path):
-            return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, max-age=60"})
-    raise HTTPException(status_code=404, detail="This phone has not shared a wallpaper")
 
 
 @app.post("/api/phones/{device_id}/remove")
@@ -2593,13 +2556,6 @@ def remove_connected_phone(device_id: str, username: str = Depends(require_pc_se
         for (token_hash,) in rows:
             AUTH_SESSIONS.pop(token_hash, None)
             AUTH_SESSION_TYPES.pop(token_hash, None)
-    for extension in (".jpg", ".png", ".webp"):
-        path = os.path.join(PHONE_WALLPAPER_DIR, f"{device_id}{extension}")
-        if os.path.isfile(path):
-            try:
-                os.remove(path)
-            except OSError:
-                pass
     return {"status": "removed", "device_id": device_id}
 
 

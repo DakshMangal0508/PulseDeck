@@ -34,8 +34,6 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>PulseDeck uses the camera to scan a pairing QR code shown on your PC.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>PulseDeck lets you choose an image to share as your PC sidebar wallpaper.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>PulseDeck uses Bluetooth to connect this phone to the Windows app and share device status.</string>
 	<key>NSAppTransportSecurity</key>

@@ -329,6 +329,15 @@
 .home-assistant-brightness input[type="range"]:focus-visible { outline: 2px solid rgba(185,162,213,.65); outline-offset: 2px; border-radius: 99px; }
 .deck-shell[data-phone-preview="true"] [data-phone-widget-selected="true"] { outline: 2px solid rgba(202,178,227,.88); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(169,139,207,.16), 0 0 24px rgba(169,139,207,.25); }
 
+/* Keep the time display in the visual center of its own tile at every
+   landscape size, including short one or two row clock placements. */
+.deck-shell[data-mobile-app="true"] .time-pane { display: grid !important; grid-template-columns: minmax(0,1fr) !important; grid-template-rows: auto minmax(0,1fr) auto !important; align-items: stretch !important; justify-items: stretch !important; text-align: center !important; }
+.deck-shell[data-mobile-app="true"] .time-pane-label { justify-content: center; }
+.deck-shell[data-mobile-app="true"] .time-center { display: flex !important; width: 100% !important; min-width: 0; min-height: 0 !important; flex: 1 1 auto !important; flex-direction: column; align-items: center !important; justify-content: center !important; text-align: center !important; }
+.deck-shell[data-mobile-app="true"] .time-center .clock-orbit { display: grid !important; width: min(100%,150px) !important; height: auto !important; max-height: none !important; aspect-ratio: 1; flex: 0 1 auto !important; place-items: center; margin: 0 auto !important; }
+.deck-shell[data-mobile-app="true"] .time-readout { width: 100%; max-width: 100%; margin-inline: auto; text-align: center !important; font-size: clamp(18px,2.2vw,28px) !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deck-shell[data-mobile-app="true"] .time-date-block { min-width: 0; justify-content: center; text-align: center; }
+
 
 /* Landscape phone utilities in the same restrained charcoal and lavender palette. */
 .phone-utility-heading { display: flex; min-width: 0; align-items: center; gap: 10px; }
@@ -400,6 +409,7 @@ html:has(.deck-shell[data-mobile-app="true"]) { font-size: 14px; }
   touch-action: manipulation;
   background-color: #101014 !important;
   background-image: radial-gradient(ellipse at 8% 0%,rgba(156,117,193,.16),transparent 42%),radial-gradient(ellipse at 100% 90%,rgba(112,87,154,.14),transparent 46%),linear-gradient(145deg,#111115,#0c0c10 52%,#121117) !important;
+  background-size: auto,auto,auto !important;
 }
 .deck-shell[data-mobile-app="true"] > .deck-content {
   width: 100%;
@@ -464,6 +474,8 @@ html:has(.deck-shell[data-mobile-app="true"]) { font-size: 14px; }
 .deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > [class*="surface-card"],
 .deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .time-pane,
 .deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > [class*="phone-"] { min-width: 0; min-height: 0; height: auto !important; align-self: stretch !important; overflow: hidden; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .player-card { min-height: 0 !important; }
+.deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .time-pane { min-height: 0 !important; }
 .deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .surface-card:not(.time-pane) { border-color: rgba(185,162,213,.17); background-color: #17161c; box-shadow: 0 5px 22px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.025); }
 .deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .player-card { background: linear-gradient(145deg,#19181e,#111115) !important; }
 .deck-shell[data-mobile-app="true"] .deck-layout[data-mobile-sections] > .time-pane { border-color: rgba(185,162,213,.2); background: radial-gradient(circle at 50% 42%,rgba(169,139,207,.1),transparent 42%),linear-gradient(155deg,#19181e,#111115); }
@@ -493,3 +505,162 @@ html:has(.deck-shell[data-mobile-app="true"]) { font-size: 14px; }
 .deck-shell[data-phone-preview="true"] .phone-canvas-resize-grip { position: absolute; z-index: 61; right: 4px; bottom: 4px; width: 24px; height: 24px; min-height: 24px; padding: 0; border: 0; border-right: 2px solid rgba(202,178,227,.9); border-bottom: 2px solid rgba(202,178,227,.9); border-radius: 0 0 8px 0; background: linear-gradient(135deg,transparent 62%,rgba(169,139,207,.14) 62%); opacity: .42; cursor: nwse-resize; touch-action: none; pointer-events: auto !important; transition: opacity 150ms ease,filter 150ms ease; }
 .deck-shell[data-phone-preview="true"] [data-phone-widget]:hover .phone-canvas-resize-grip,
 .deck-shell[data-phone-preview="true"] .phone-canvas-resize-grip:focus-visible { opacity: 1; filter: drop-shadow(0 0 7px rgba(185,162,213,.55)); }
+
+/* Keep the real deck and its editor preview inside the same six-row canvas.
+   Older short-landscape rules expanded implicit rows and let the phone page
+   continue below the visible viewport. */
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .tauri-app-scroll-area { min-height: 0; overflow: hidden !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .deck-layout[data-mobile-sections] {
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: repeat(12,minmax(0,1fr)) !important;
+  grid-template-rows: repeat(6,minmax(0,1fr)) !important;
+  grid-auto-rows: 0 !important;
+  align-content: stretch !important;
+  overflow: hidden !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .deck-layout[data-mobile-sections] > [class*="surface-card"]:not(.time-pane) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container: phone-widget / size;
+}
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-pane {
+  display: flex !important;
+  min-height: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-pane .section-heading { flex: 0 0 auto; margin: 0 !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-pane .section-icon { width: 28px; height: 28px; border-radius: 8px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-pane .section-title { font-size: 10px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-list { min-height: 0; gap: 4px !important; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-list .volume-control { box-sizing: border-box; height: 29px !important; min-height: 29px; flex: 0 0 29px; padding: 0 8px !important; border-radius: 9px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-list .volume-control > div:nth-child(2) { position: relative !important; inset: auto !important; height: 100%; font-size: 9px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-list .volume-control > div:nth-child(2) > div { min-width: 0; gap: 5px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .volume-mixer-list .volume-control svg { width: 13px; height: 13px; }
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel { display: flex; min-height: 0; flex-direction: column; gap: 4px; padding: 7px !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .section-heading { flex: 0 0 auto; margin: 0 !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .section-heading .section-icon { width: 27px; height: 27px; border-radius: 8px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .section-subtitle { display: none; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-grid { min-height: 0; grid-template-columns: repeat(3,minmax(0,1fr)) !important; grid-auto-rows: minmax(0,1fr); gap: 4px !important; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-card { min-width: 0; min-height: 0; height: 100%; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 2px; border-radius: 9px; text-align: center; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-icon { width: 23px; height: 23px; border-radius: 7px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-card > div:nth-child(2) { width: 100%; flex: 0 1 auto; padding: 0 !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-card > div:nth-child(2) > div:first-child { font-size: 9px; line-height: 1.1; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-card > div:nth-child(2) > div:last-child,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .shortcut-panel .macro-arrow { display: none; }
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-pane { display: grid !important; min-height: 0; grid-template-rows: auto minmax(0,1fr); align-content: stretch; align-items: stretch; gap: 4px; padding: 7px !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-heading { min-width: 0; gap: 6px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-heading .section-icon { width: 27px; height: 27px; border-radius: 8px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-heading .section-title { font-size: 10px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-heading .section-subtitle { display: none; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-grid { min-height: 0; grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); gap: 4px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-button { min-width: 0; min-height: 0 !important; height: 100%; flex-direction: column; gap: 2px; padding: 3px; border-radius: 8px; font-size: 9px; line-height: 1.1; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .app-launcher-button svg { width: 13px; height: 13px; }
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-focus-timer { display: grid; min-height: 0; grid-template-rows: auto minmax(0,1fr) auto auto; gap: 4px; padding: 7px !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-utility-heading { min-height: 0; gap: 6px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-utility-heading .section-icon { width: 27px; height: 27px; flex: 0 0 27px; border-radius: 8px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-utility-heading .section-title { font-size: 10px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-utility-heading .section-subtitle { margin-top: 0; font-size: 8px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-readout { min-height: 0; display: grid; place-items: center; margin: 0; font-size: clamp(18px,3vw,28px); }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-presets { gap: 4px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-presets button,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions button { min-width: 32px; min-height: 28px; gap: 4px; padding: 0 8px; border-radius: 8px; font-size: 10px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions { gap: 5px; margin: 0; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions .phone-timer-primary { min-width: 74px; }
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-checklist-widget { display: grid; min-height: 0; grid-template-rows: auto minmax(0,1fr) auto; gap: 4px; padding: 7px !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-checklist-items { min-height: 0; gap: 4px; margin: 0; overflow-y: auto; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-checklist-item { min-height: 28px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-checklist-add { min-height: 30px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-notes-widget { display: flex; min-height: 0; flex-direction: column; gap: 4px; padding: 7px !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-notes-widget textarea { min-height: 0; margin-top: 0; flex: 1 1 auto; }
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .home-assistant-entity-list,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .mqtt-phone-actions,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .custom-actions-phone-list,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .discord-phone-controls,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .obs-output-controls { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .home-assistant-entity,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .mqtt-phone-actions button,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .custom-actions-phone-list button,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .discord-phone-controls button,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .obs-output-controls button { min-height: 32px; padding: 5px 7px; }
+
+@container phone-widget (max-height: 170px) {
+  .volume-mixer-list .volume-control { height: 27px !important; min-height: 27px; flex-basis: 27px; }
+  .phone-focus-timer { grid-template-rows: auto minmax(0,1fr) auto auto; }
+  .phone-timer-readout { font-size: clamp(16px,2.5vw,24px); }
+  .app-launcher-grid { grid-auto-rows: minmax(0,1fr); }
+}
+
+/* Keep clock labels and timer controls in separate, bounded rows on short
+   landscape screens. The format caption previously ran into the calendar
+   block, while the timer's two control rows squeezed into the countdown. */
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-pane {
+  box-sizing: border-box;
+  height: 100% !important;
+  min-height: 0 !important;
+  grid-template-rows: auto minmax(0,1fr) auto !important;
+  gap: 0 !important;
+  padding: 7px !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-center {
+  min-height: 0 !important;
+  overflow: hidden;
+  gap: 0 !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-center .clock-orbit {
+  width: min(100%,136px,100cqh) !important;
+  max-height: 100cqh;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-period { display: none !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-date-block {
+  min-height: 0;
+  gap: 2px;
+  margin: 0 !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-date-block .time-rule { margin: 4px 0 5px !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-date-icon { width: 25px; height: 25px; border-radius: 8px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-weekday { margin-top: 2px !important; font-size: 11px; line-height: 1.15; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .time-date { margin-top: 0 !important; font-size: 9px; line-height: 1.15; }
+
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-focus-timer {
+  grid-template-rows: auto minmax(0,1fr) auto !important;
+  gap: 4px !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-readout {
+  min-height: 0;
+  margin: 0 !important;
+  font-size: clamp(17px,2.8vw,26px) !important;
+  line-height: 1 !important;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-controls {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-presets,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions { gap: 4px; margin: 0 !important; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-presets button,
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions button {
+  min-width: 30px;
+  min-height: 26px !important;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 9px;
+}
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions .phone-timer-primary { min-width: 68px; }
+:is(.deck-shell[data-mobile-app="true"], .deck-shell[data-phone-preview="true"]) .phone-timer-actions svg { width: 13px; height: 13px; }

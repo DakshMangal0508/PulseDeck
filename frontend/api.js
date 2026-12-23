@@ -1,7 +1,10 @@
-const mobileApiBase = (() => {
-  try { return window.localStorage.getItem('pulsedeck-mobile-api-base') || ''; } catch { return ''; }
+const nativeApiBase = (() => {
+  try {
+    if (!window.localStorage.getItem('pulsedeck-mobile-proxy-key')) return '';
+    return window.localStorage.getItem('pulsedeck-native-api-base') || '';
+  } catch { return ''; }
 })();
-const configuredApiBase = (mobileApiBase || import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const configuredApiBase = (nativeApiBase || import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const isTauriDesktop = window.location.hostname === 'tauri.localhost' || window.location.protocol === 'tauri:';
 export const API_BASE = configuredApiBase || (isTauriDesktop
   ? 'http://127.0.0.1:8000'

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Activity, Check, KeyRound, LoaderCircle, Smartphone, X } from 'lucide-react';
-import { API_BASE, apiRequest, authRequest, clearAccountSession, getApiToken, saveAccountSession } from './api.js';
+import { apiRequest, authRequest, clearAccountSession, getApiToken, saveAccountSession } from './api.js';
 import SpringButton from './SpringButton.jsx';
 
 const accountItemVariants = {
@@ -33,26 +33,6 @@ export default function AccountPage() {
   const [leaving, setLeaving] = useState(false);
   const [hostStatus, setHostStatus] = useState('searching');
   const [message, setMessage] = useState('');
-  const [hostAddress, setHostAddress] = useState(API_BASE);
-
-  const saveHostAddress = (event) => {
-    event.preventDefault();
-    const address = hostAddress.trim().replace(/\/+$/, '');
-    try {
-      const parsed = new URL(address);
-      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.pathname !== '/' || parsed.search || parsed.hash || parsed.username || parsed.password) {
-        throw new Error('Use a base URL such as https://api.example.com or http://192.168.1.20:8000');
-      }
-      if (window.location.protocol === 'https:' && parsed.protocol !== 'https:') {
-        throw new Error('This page uses HTTPS, so the backend address must also use HTTPS. Browsers block secure pages from calling an HTTP backend.');
-      }
-      window.localStorage.setItem('pulsedeck-mobile-api-base', address);
-      window.location.reload();
-    } catch (error) {
-      setMessage(error.message || 'Enter a valid backend URL.');
-    }
-  };
-
   useEffect(() => {
     if (emailVerificationToken) {
       window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
@@ -155,10 +135,10 @@ export default function AccountPage() {
   const canSubmit = accountConfigured === true || (creatingAccount && canCreateAccount);
 
   return (
-    <main className="deck-shell flex min-h-screen flex-col items-center justify-center px-4 py-8 text-zinc-100 sm:py-12" data-theme="dark">
+    <main className="deck-shell account-page-shell flex min-h-screen flex-col items-center justify-center px-4 py-8 text-zinc-100 sm:py-12" data-theme="dark">
       <div className="deck-orb deck-orb-one" />
       <div className="deck-orb deck-orb-two" />
-      <motion.section className="account-card relative z-10 mx-auto w-full max-w-md rounded-3xl border border-white/[0.08] bg-[#0a0b10]/90 p-6 shadow-2xl sm:p-8"
+      <motion.section className="account-card relative z-10 mx-auto w-full max-w-[780px] rounded-3xl border border-white/[0.08] bg-[#0a0b10]/90 p-6 shadow-2xl sm:p-8"
         initial={{ opacity: 0, y: 24, scale: 0.975, filter: 'blur(8px)' }}
         animate={leaving ? { opacity: 0, y: -18, scale: 0.985, filter: 'blur(3px)' } : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
         transition={{ type: 'spring', stiffness: 240, damping: 24, mass: 0.9 }}>
@@ -167,9 +147,9 @@ export default function AccountPage() {
           <div>
             <div className="account-brand-line">
               <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b9a2d5' }}>DECK</span></h1>
-              <span className="account-secure-tag"><KeyRound /> SECURE ACCESS</span>
             </div>
             <p className="account-subtitle mt-1 text-[11px]">{flow === 'local-reset' || flow === 'email-reset' ? 'Reset your password' : flow === 'request-reset' ? 'Account recovery' : flow === 'setup-email' ? 'Recovery email' : creatingAccount ? 'Set up this PC' : 'Sign in to PulseDeck'}</p>
+            <p className="account-intro-copy">Build your mobile deck on this PC, then keep its controls close at hand.</p>
           </div>
         </motion.div>
 
@@ -251,18 +231,12 @@ export default function AccountPage() {
         ) : accountConfigured === false ? (
           <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm leading-relaxed text-zinc-300">
             <p>Set up PulseDeck on the PC once.</p>
-            <p className="mt-2 text-xs text-zinc-500">Create the account and sign in on the PC. Then open Connection and scan its pairing QR with your phone camera to sign in here without entering a password.</p>
+            <p className="mt-2 text-xs text-zinc-500">Create the account in the Windows app first. On your phone, scan the pairing code shown in the editor.</p>
           </div>
         ) : (
-          <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm leading-relaxed text-zinc-300">
-            <p className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-[#b9a2d5]" />Sign in with your PulseDeck username and password.</p>
-            <p className="mt-3 flex items-center gap-2 text-xs text-zinc-500"><Smartphone className="h-4 w-4" />Or scan the QR code shown on the PC.</p>
-            <form className="mt-4 space-y-2" onSubmit={saveHostAddress}>
-              <label className="block text-xs text-zinc-400" htmlFor="pulse-host-address">PC or backend address</label>
-              <input id="pulse-host-address" className="token-input h-10 w-full" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://api.example.com" value={hostAddress} onChange={(event) => setHostAddress(event.target.value)} />
-              <p className="text-[10px] leading-relaxed text-zinc-500">Use the backend HTTPS URL for a hosted page, or your PC address and port 8000 on a local network. The backend must allow this page's origin.</p>
-              <button className="account-forgot-button" type="submit">Save address and retry</button>
-            </form>
+          <div className="account-offline-copy">
+            <p><Smartphone /><span>PulseDeck is looking for your PC on the local network.</span></p>
+            <p>Keep the Windows app open, then scan its pairing code in the PulseDeck phone app. Ethernet on the PC and Wi-Fi on the phone are supported on the same network.</p>
           </div>
         )}
 
