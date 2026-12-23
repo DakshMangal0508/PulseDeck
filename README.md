@@ -1,145 +1,252 @@
-# PulseDeck
+<div align="center">
 
-PulseDeck pairs a Windows deck editor with a landscape phone control surface. Configure workspaces, pages, widget layouts, and app choices on the PC; the paired phone reads those settings and renders the live deck. Controls include Windows media, audio volume, shortcuts, apps, OBS, and configured integrations. The React frontend and FastAPI backend can also be built and deployed independently.
+<img src="mobile/assets/pulsedeck-icon.png" alt="PulseDeck icon" width="88" />
 
-## Repository layout
+# PULSEDECK
 
-- `frontend/` — React, Vite, and static-host build files.
-- `backend/` — FastAPI server, Windows integrations, Python requirements, and its launcher scripts.
-- `backend/Server.py` serves `frontend/dist` when it exists, so the combined local setup remains available.
+**A Windows deck editor paired with a landscape phone control surface.**
 
-## Requirements
+Configure workspaces, pages, widget layouts, and launchers on your PC — then control media, volume, shortcuts, apps, OBS, Home Assistant, MQTT, and Discord straight from your phone.
 
-- Windows 10/11
-- Python 3.10 through 3.14 for Windows media and audio support (3.14 recommended)
-- Node.js 18 or newer
+<p>
+  <img alt="Version" src="https://img.shields.io/badge/version-0.1.20-a98bcf?style=for-the-badge&labelColor=18181f" />
+  <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%2F%2011-b9a2d5?style=for-the-badge&logo=windows&logoColor=white&labelColor=18181f" />
+  <img alt="Mobile" src="https://img.shields.io/badge/Flutter-Android%20%26%20iOS-b9a2d5?style=for-the-badge&logo=flutter&logoColor=white&labelColor=18181f" />
+  <img alt="Desktop" src="https://img.shields.io/badge/Tauri%20v2-Desktop-a98bcf?style=for-the-badge&logo=tauri&logoColor=white&labelColor=18181f" />
+  <img alt="Backend" src="https://img.shields.io/badge/FastAPI-Python%203.10--3.14-b9a2d5?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=18181f" />
+  <img alt="Frontend" src="https://img.shields.io/badge/React%2018-Vite-a98bcf?style=for-the-badge&logo=react&logoColor=white&labelColor=18181f" />
+</p>
 
-## Build and run PulseDeck
+[Features](#features) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Connect Your Phone](#connect-your-phone) · [Integrations](#integrations) · [Security](#security) · [Troubleshooting](#troubleshooting)
 
-From the repository root, install backend dependencies and build the frontend:
+</div>
+
+---
+
+## Features
+
+| Category | What you get |
+| --- | --- |
+| **PC Deck Editor** | 12 × 6 landscape canvas with drag-and-drop, snapping, collision-aware reflow, corner resizing, templates, duplicate/clear, import/export, return-home timing, and a live preview inside the Tauri v2 app. |
+| **Phone Control Surface** | Landscape-only Flutter companion with bundled web UI. Displays workspaces, pages, and launchers synced directly from the PC — layout editing stays PC-only. |
+| **Windows Media & Audio** | Live metadata, artwork, playback state, seek, play/pause/next/prev through Windows media sessions (Spotify, browsers, VLC), optional Spotify Web API fallback, plus master and active per-app volume sliders. |
+| **Shortcuts & Apps** | Allowlisted presets and recorded sequences (up to 5 chords with `Ctrl` / `Alt` / `Shift` / `Win`), auto-switching profiles by app, and Windows Start Menu app launching per workspace. |
+| **Built-in Widgets** | Media player, adaptive clock, focus timer, checklist, notes, volume mixer, shortcuts, app launcher, and optional sports scores (football & cricket). |
+| **Smart Integrations** | OBS Studio, Home Assistant, MQTT publish actions, Discord mute/deafen keybinds, and multi-step custom actions — all with per-page phone-control permissions. |
+| **Private Connectivity** | Single-use QR pairing, pinned TLS certificate on HTTPS port `8002`, scoped phone tokens, mDNS discovery with subnet-scan fallback, and ADB USB reverse support. |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph PC["Windows PC (Signed-in Session)"]
+        Editor["Tauri v2 Editor<br/>React 18 + Vite"]
+        API["FastAPI Host<br/>Port 8000 (Local) · Port 8002 (HTTPS Phone API)"]
+        Win["Windows APIs<br/>Media · Audio (Pycaw) · Keys · Apps"]
+        Editor <-->|"HTTP localhost:8000"| API
+        API <--> Win
+    end
+
+    subgraph Phone["Phone Companion (Flutter Landscape)"]
+        App["PulseDeck Mobile<br/>Bundled Web Dashboard"]
+    end
+
+    subgraph Services["Optional Integrations"]
+        OBS["OBS WebSocket"]
+        HA["Home Assistant"]
+        MQTT["MQTT Broker"]
+        DC["Discord Keybinds"]
+        SP["Spotify Web API"]
+    end
+
+    App <-->|"Pinned TLS · Port 8002<br/>Wi-Fi (mDNS) or USB (ADB)"| API
+    API <--> OBS
+    API <--> HA
+    API <--> MQTT
+    API <--> DC
+    API <--> SP
+```
+
+### Repository layout
+
+| Folder | Role |
+| --- | --- |
+| [`frontend/`](frontend/) | React 18, Vite 6, and Tailwind CSS deck editor and dashboard. |
+| [`backend/`](backend/) | FastAPI server, Windows integrations, payload validation, and launcher scripts. Serves `frontend/dist` when present. |
+| [`desktop/`](desktop/) | Tauri v2 Windows app, PyInstaller backend spec, and NSIS installer with firewall hooks. |
+| [`mobile/`](mobile/) | Flutter Android/iOS companion app with bundled web assets (`mobile/assets/web/`). |
+
+---
+
+## Quick Start
+
+**Requirements:** Windows 10/11 · Python 3.10–3.14 (`3.14` recommended for Pycaw compatibility) · Node.js 18+
+
+### Run locally (Web + Backend)
 
 ```powershell
 py install 3.14
 py -3.14 -m venv .venv314
 .venv314\Scripts\python.exe -m pip install -r desktop\requirements-build.txt
+
 Push-Location frontend
 npm ci
 npm run build
 Pop-Location
+
 .venv314\Scripts\python.exe backend\Server.py
 ```
 
-For local use, the backend serves the built interface and API on port 8000. PulseDeck opens a separate account page for setup and sign-in. Create the single account there the first time with a username and a password of at least 10 characters. The PC remembers its sign-in across Windows restarts. For a split deployment, remote first-time account setup is disabled by default; enable it with `PULSEDECK_ALLOW_REMOTE_SETUP=true` only while setting up a private deployment.
+Open `http://localhost:8000` and create the single local account (password of at least 10 characters).
 
-Keep the backend running in your signed-in Windows session. To start it hidden, run `backend\Start-PulseDeck.ps1`; logs go to `backend\backend.log` and `backend\backend-error.log`. To start it at Windows sign-in, run `backend\Install-PulseDeck-AutoStart.ps1`; remove the task with `backend\Uninstall-PulseDeck-AutoStart.ps1`. The PC dashboard is available at `http://localhost:8000`; the paired phone connects through the dedicated HTTPS API on port 8002. Windows media and volume controls require the backend to run as your signed-in user, not as a Windows service.
+> [!IMPORTANT]
+> Run the backend in your signed-in Windows session (not as a Windows service) so Windows media and audio controls can access your desktop session.
 
-## Windows desktop app (Tauri v2)
+To start hidden or at sign-in, use `backend\Start-PulseDeck.ps1` (logs to `backend\backend.log` and `backend\backend-error.log`) or `backend\Install-PulseDeck-AutoStart.ps1` (remove with `backend\Uninstall-PulseDeck-AutoStart.ps1`).
 
-The Tauri v2 Windows app opens directly into the phone deck editor. Create workspaces and pages, choose templates, search and arrange widgets, resize cards, select apps, and save settings for the paired phone. The editor's live preview renders the actual landscape dashboard with current PulseDeck data. Phone layout customization is PC-only.
+### Build the Windows desktop app (Tauri v2)
 
-To rebuild the Windows installer, install Python 3.14, Rust with the MSVC toolchain, the Visual Studio C++ Build Tools and Windows SDK, then install the Tauri CLI with `cargo install tauri-cli --version "^2" --locked`. Create `.venv314` with Python 3.14 and install `desktop\requirements-build.txt` into it; this includes both backend dependencies and PyInstaller. From `desktop/`, run `cargo tauri dev` for development or `cargo tauri build` to create the NSIS installer. The packaging script checks the Python version because Pycaw's supported Windows matrix currently covers Python 3.10 through 3.14. Installer signing and optional Windows sign-in startup remain later setup work.
+Install Python 3.14, Rust (MSVC toolchain), Visual Studio C++ Build Tools + Windows SDK, and `cargo install tauri-cli --version "^2" --locked`. Ensure `.venv314` has `desktop\requirements-build.txt` installed, then from `desktop/`:
 
-## Flutter mobile app
+```powershell
+npm run tauri:dev      # development
+npm run tauri:build    # builds NSIS installer under src-tauri/target/release/bundle/nsis/
+```
 
-The Android and iOS companion app is in the independent `mobile/` Flutter project. It runs in landscape, pairs through a QR code, discovers the host over mDNS with subnet scanning as a fallback, and uses an app-specific HTTPS API with a pinned certificate and scoped phone credentials. Wi-Fi and ADB USB reverse are routes to that same API; the phone reconnects when the active route changes. Install Flutter and the Android toolchain, then see `mobile/README.md` for setup. iOS builds require macOS and Xcode.
+### Build the Flutter mobile app
 
-## Deploy the frontend and backend separately
+Install Flutter and the Android toolchain, then see [`mobile/README.md`](mobile/README.md). iOS builds require macOS and Xcode.
 
-### Frontend
+```powershell
+Push-Location mobile
+powershell -ExecutionPolicy Bypass -File scripts/Build-Mobile-Web.ps1
+Push-Location android
+.\gradlew.bat assembleRelease
+Pop-Location
+Pop-Location
+```
 
-Deploy the `frontend/` folder as a static site. Use `npm ci` as the install command and `npm run build` as the build command; publish `dist/`. Set `VITE_API_BASE_URL` to the backend's HTTPS URL, for example `https://api.example.com`. The static host must rewrite `/account` and other non-file paths to `/index.html` for client-side routing. A sample variable file is in `frontend/.env.example`.
+### Run checks
 
-### Backend
+```powershell
+Push-Location frontend
+npm run build
+Pop-Location
+.venv314\Scripts\python.exe -m unittest discover -s backend/tests -v
+```
 
-Deploy the `backend/` folder to a **Windows host or Windows VM** that runs in the signed-in desktop session. This backend uses Windows APIs for audio, keyboard, app launching, and media controls, so a generic Linux Python container cannot provide those features. Set `PULSEDECK_ALLOWED_ORIGINS` to the exact frontend origin (scheme and host), `PULSEDECK_FRONTEND_URL` to the public frontend URL, and `PULSEDECK_ALLOW_REMOTE_SETUP=true` if the first account will be created through the separately hosted frontend. Add other comma-separated frontend origins if needed. A sample is in `backend/.env.example`; configure these values in the platform's environment settings.
+---
 
-Mount persistent storage and set `PULSEDECK_DATA_DIR` to it. PulseDeck stores the account database, OAuth refresh tokens, and uploaded sounds there; ephemeral storage loses them when the service is replaced. Use HTTPS for both sites and keep the backend private behind an authenticated HTTPS proxy or VPN. A public frontend calling a plain HTTP backend will be blocked by browsers as mixed content.
+## Connect Your Phone
 
-For Spotify OAuth, set `PULSEDECK_SPOTIFY_REDIRECT_URI` to `https://api.example.com/api/spotify/callback` and register that exact URL in the Spotify Developer Dashboard. 
-The host still accepts only the shortcuts listed in `backend/validation.py`, known media actions, and Windows audio session identifiers returned by the status endpoint, plus the master volume target. The Volume mixer lists apps that currently have an active Windows audio session; an app disappears when its session stops producing audio.
+1. Put your phone and PC on the same trusted local network (Ethernet on PC + Wi-Fi on phone works as long as the router doesn't isolate clients), **or** connect over USB with Android USB debugging enabled.
+2. Open PulseDeck on the PC and sign in. The PC remembers its sign-in across restarts.
+3. Open the connection panel and scan the **pairing QR code** using the PulseDeck mobile app.
+   - Single-use codes expire after **5 minutes** and refresh while the panel is open.
+   - Pairing pins the host certificate and issues scoped credentials for HTTPS port `8002`.
+   - Host discovery checks USB (`adb reverse`), then **mDNS**, with **subnet scanning** as fallback (no manual URL entry required).
+4. For USB connections, choose **Connect USB phone** in the PC connection dialog (uses `adb reverse` on `127.0.0.1:8002`; requires Android Platform Tools).
+5. Use **Sign out** on a device to revoke its session. Keep the PC awake while controlling it from your phone.
 
-### Account recovery
+> [!TIP]
+> The NSIS installer automatically adds Windows Firewall rules for **TCP `8002`** (Phone API) and **UDP `5353`** (mDNS discovery) scoped to the local subnet. If running from source, allow Python on **private networks only**. Do not forward either port from your router.
 
-PulseDeck stores a salted password hash in its local SQLite account database; it never stores the account password in plaintext. For the installed Windows app, SMTP settings live in `%LOCALAPPDATA%\com.pulsedeck.desktop\PulseDeck\.env`. PulseDeck creates a Gmail-ready template there the first time it starts. Set `PULSEDECK_SMTP_USERNAME` and `PULSEDECK_SMTP_FROM` to your Gmail address, and `PULSEDECK_SMTP_PASSWORD` to a Google app password. Keep that app password in this local file; do not commit or share it. Restart PulseDeck after saving.
+---
 
-For Gmail, enable 2-Step Verification on the Google account and create an app password. Use `smtp.gmail.com`, port `587`, `PULSEDECK_SMTP_USE_SSL=false`, and `PULSEDECK_SMTP_STARTTLS=true`. Google may hide app passwords for accounts using certain security configurations. `PULSEDECK_FRONTEND_URL` must be the reachable frontend URL so email links open the correct site; for local use, leave it unset to use the backend URL.
+## Integrations
 
-New accounts can add an optional recovery email during setup. Existing users can sign in on the PC, open **Connection → Recovery email**, and verify an address. From then on, **Forgot password?** emails a one-time link that expires in 30 minutes; using it signs out existing devices. If email recovery is unavailable, the password can only be reset locally from the PC running PulseDeck.
+All integrations are configured on the PC inside **Customize phone dashboard**. Secrets are protected with **Windows DPAPI**, and phone control starts **disabled** until you toggle **Allow phone control** on each widget/page.
 
-The track card follows the currently playing Windows media session, showing its player name, metadata, artwork, playback state, and timeline when the player exposes them. Play, pause, next, previous, and seek are sent through Windows media controls, so compatible players such as Spotify, browsers, and VLC work without separate account permissions. Spotify OAuth remains an optional fallback for Spotify-specific cases. Run the host in the signed-in desktop session; restricted or service-run processes cannot access the user's media session.
+<details>
+<summary><strong>OBS Studio</strong> — scenes, streaming, and recording</summary>
 
-### Optional Spotify Web API connection
+Enable WebSocket under **Tools → WebSocket Server Settings** (built into OBS 28+), then enter the local WebSocket port and password in PulseDeck. Currently connects to OBS on the same PC only.
+</details>
 
-The Spotify Web API can provide current-track metadata and playback controls when the Windows media session is unavailable. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), add `http://127.0.0.1:8000/api/spotify/callback` as its redirect URI for local use, then set these variables in the PowerShell session that starts PulseDeck:
+<details>
+<summary><strong>Home Assistant</strong> — lights, switches, scenes, and scripts</summary>
+
+Enable Home Assistant, enter your server URL and a long-lived access token, and list the entity IDs to expose (e.g., `light.desk_lamp, switch.fan, scene.movie_time`). HTTP is allowed only for local/private-network addresses; use HTTPS remotely.
+</details>
+
+<details>
+<summary><strong>MQTT</strong> — named publish actions</summary>
+
+Configure broker host, port, optional username/password, and TLS. Add named actions with topic, payload, and QoS. The phone receives only action IDs and labels; the PC publishes the saved message when triggered.
+</details>
+
+<details>
+<summary><strong>Discord</strong> — desktop mute & deafen keybinds</summary>
+
+Enable Discord controls and match your keybinds under **Discord User Settings → Keybinds** (defaults: `ctrl+shift+m` and `ctrl+shift+d`). Reports whether Discord is running; does not read live mute/deafen state.
+</details>
+
+<details>
+<summary><strong>Custom phone actions</strong> — multi-step macros</summary>
+
+Chain up to 5 allowlisted shortcut, app-launch, or media-control steps per workspace. The phone can never supply arbitrary commands, paths, or key sequences.
+</details>
+
+<details>
+<summary><strong>Optional Spotify Web API</strong> — fallback media metadata & controls</summary>
+
+Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), register `http://127.0.0.1:8000/api/spotify/callback` (or your HTTPS callback when deployed separately), then set:
 
 ```powershell
 $env:PULSEDECK_SPOTIFY_CLIENT_ID = "your-client-id"
 $env:PULSEDECK_SPOTIFY_CLIENT_SECRET = "your-client-secret"
 ```
 
-For a separate deployment, use the public HTTPS callback described above. Restart the host, open PulseDeck, and choose **Connect** on the Spotify card. Approve the requested playback read and control access. PulseDeck stores the refresh token in its data directory and refreshes access tokens automatically. Keep the client secret private. Spotify account and app restrictions may apply to playback controls.
+Restart the host and click **Connect** on the Spotify card. Refresh tokens are stored in PulseDeck's data directory.
+</details>
 
+<details>
+<summary><strong>Sports scores</strong> — optional football & cricket widgets</summary>
 
-## Connect your phone on the same local network
+Click **Add team score** below the date to follow a football team/league or cricket team. Refreshes every minute from ESPN's public football scoreboard and ESPNcricinfo's current-match feed while the PC has internet access.
+</details>
 
-1. Connect your phone and PC to the same trusted local network. The PC can use Ethernet while the phone uses Wi-Fi; avoid guest Wi-Fi or router client isolation.
-2. On the PC, create the account the first time, then sign in. The PC remembers its sign-in across PulseDeck and Windows restarts.
-3. Expand PulseDeck's connection panel and scan a QR code with your phone. The one-use pairing code signs the phone in and keeps it signed in until the server restarts. Codes expire after five minutes and refresh while the panel is open. Keep the QR visible only to people you trust.
-4. If you open PulseDeck directly on your phone instead, sign in on its account page. Manual phone sign-in lasts for that browser session; after closing the browser, sign in again or scan the PC's QR code. QR-paired phone sessions last until the server restarts, including when the phone browser is closed and reopened.
+---
 
-The account password is hashed and stored in the PC's local PulseDeck data folder. Use **Sign out** on a device to revoke that device's session.
+## Security
 
-The PC must stay awake while you use the phone controls. Wi-Fi requires both devices on a reachable local network; USB uses Android USB debugging and ADB reverse.
+- **Local accounts:** Salted password hashes stored in SQLite; never stored in plaintext.
+- **Scoped phone access:** QR pairing issues a certificate-pinned HTTPS session limited to allowed phone API endpoints on port `8002`.
+- **Allowlisted host control:** Shortcuts (`backend/validation.py`), built-in/Start Menu apps, media actions, and active audio session IDs only — no arbitrary commands from the phone.
+- **DPAPI-protected secrets:** Integration passwords and tokens are encrypted with Windows DPAPI.
+- **Local network first:** Plain HTTP on `localhost:8000` is for the PC host only. Never expose ports `8000` or `8002` directly to the public internet.
 
-If Windows Firewall prompts you, allow Python on **private networks only**. The desktop dashboard/account API uses port 8000; the companion phone API uses HTTPS on port 8002 and advertises its certificate fingerprint for pinning. Do not forward either port from your router.
+<details>
+<summary><strong>Account recovery & SMTP setup</strong></summary>
 
-During development, run `npm run dev -- --host 0.0.0.0` from `frontend/`. For phone access to that development page, add its exact origin (including the PC's IP and port 5173) to `PULSEDECK_ALLOWED_ORIGINS` before starting the backend.
+For the installed Windows app, SMTP settings live in `%LOCALAPPDATA%\com.pulsedeck.desktop\PulseDeck\.env` (a Gmail-ready template is generated on first launch).
 
-PulseDeck uses its dark theme and Phosphor shortcut icons by default.
+For Gmail, enable 2-Step Verification and create an app password, then set:
+- `PULSEDECK_SMTP_USERNAME` & `PULSEDECK_SMTP_FROM` — your Gmail address
+- `PULSEDECK_SMTP_PASSWORD` — your Google app password
+- `smtp.gmail.com`, port `587`, `PULSEDECK_SMTP_USE_SSL=false`, `PULSEDECK_SMTP_STARTTLS=true`
 
-Sports scores are optional. Choose **Add team score** below the date to follow a football or cricket team; football also asks for a league. The selection is saved in that browser, refreshes every minute, and can be changed or removed from the score card. Scores come from ESPN's public football scoreboard and ESPNcricinfo's current-match feed, so a score appears only when the selected team has a recent/upcoming football fixture or a current cricket match in the feed. The PC host needs internet access while the feature is in use.
+Add/verify a recovery email during setup or under **Connection → Recovery email**. Password reset links expire in 30 minutes and sign out existing devices.
+</details>
 
-Use **Manage** beside the workspace tabs to rename the selected profile, edit or remove its shortcut cards, and set app names for automatic profile switching. **Add profile** creates another workspace. Profile edits are saved in that browser's local storage. Choose a preset action or record a sequence of up to five key chords with Ctrl, Alt, Shift, and Win modifiers. If the host does not detect the Windows key, click **Win** to add it to the next chord. While recording, keyboard input is suppressed on the host PC so the chord does not also trigger its normal action. Pause for four seconds to finish; press Escape to cancel. Recording automatically stops after 20 seconds. Arbitrary text is not accepted.
+<details>
+<summary><strong>Deploy frontend & backend separately</strong></summary>
 
-The **Open apps** pane launches built-in apps and shortcuts discovered from the host's Windows Start Menu. Select **Edit**, then **Add app** to choose another entry; the app list comes from the host and the selected launcher list is saved on the PC per workspace and shared with the paired phone. Built-in launch requests use a fixed application allowlist; Start Menu entries launch only their discovered shortcut.
+- **Frontend (`frontend/`):** Static host running `npm ci && npm run build`, publishing `dist/`. Set `VITE_API_BASE_URL` to the backend's HTTPS URL and rewrite `/account` and non-file paths to `/index.html`. See `frontend/.env.example`.
+- **Backend (`backend/`):** Must run on a **Windows host/VM** in the signed-in desktop session (Linux containers cannot access Windows audio/media/keyboard APIs). Set `PULSEDECK_ALLOWED_ORIGINS`, `PULSEDECK_FRONTEND_URL`, `PULSEDECK_DATA_DIR` (persistent storage), and optionally `PULSEDECK_ALLOW_REMOTE_SETUP=true` only during initial setup. Keep behind an authenticated HTTPS proxy or VPN. See `backend/.env.example`.
+- **Spotify callback:** Set `PULSEDECK_SPOTIFY_REDIRECT_URI=https://api.example.com/api/spotify/callback`.
+</details>
 
-### OBS Studio controls
-
-In **Customize phone dashboard**, configure the local OBS WebSocket port and password under **OBS Studio**, then choose the OBS widget for a phone page. OBS WebSocket is included in OBS Studio 28 and newer; enable it under **Tools → WebSocket Server Settings**. The password is protected with Windows DPAPI. Phone control starts disabled; enable **Allow phone control** on the OBS widget for each page that should control scenes, streaming, and recording. PulseDeck currently connects to OBS on the same PC only.
-
-### Home Assistant controls
-
-In **Customize phone dashboard**, enable **Home Assistant**, enter the server URL and a Home Assistant long-lived access token, then add the entity IDs to expose (for example `light.desk_lamp, switch.fan, scene.movie_time`). Tokens are protected with Windows DPAPI. HTTP is accepted only for local or private-network addresses; use HTTPS for a remote server. Add the Home Assistant widget to a page and turn on **Allow phone control** for that page to let the phone toggle lights and switches or run scenes and scripts. The editor shows connection status and the phone widget shows the selected entities' current state.
-
-### MQTT controls
-
-In **Customize phone dashboard**, enter the broker host and port, optional username/password, and enable TLS when the broker supports it. Add named publish actions with a topic, payload, and QoS. The password is protected with Windows DPAPI. The phone receives only action IDs and labels; the PC publishes the saved topic and payload after the action is invoked. Add the MQTT widget to a page and enable **Allow phone control** there before phone actions are accepted.
-
-### Custom phone actions
-
-In **Customize phone dashboard**, create actions for the selected workspace from up to five shortcut, app-launch, or media-control steps. These actions run through PulseDeck's existing allowlisted controls; the phone cannot supply commands, app paths, or keyboard sequences. Add the Custom actions widget to a page and enable **Allow phone control** for that page. The PC stores the workspace actions and exposes only their labels and IDs to the phone.
-
-### Discord controls
-
-In **Customize phone dashboard**, enable Discord controls and confirm the mute/deafen keybinds under Discord User Settings → Keybinds. The defaults are `ctrl+shift+m` and `ctrl+shift+d`. PulseDeck reports whether the Discord desktop process is running; the buttons send those keybinds and do not read Discord's current mute/deafen state. Add the Discord widget to a phone page and enable **Allow phone control** for that page.
-
-## Network security
-
-PulseDeck uses a local account and session token. In the combined local setup, the PC dashboard and account API on port 8000 use plain HTTP; the phone API on port 8002 uses HTTPS with QR-paired certificate pinning and scoped phone credentials. Allow the phone API through Windows Firewall on private networks and do not forward either port from your router. For separate hosting, use HTTPS for both frontend and backend and keep the backend behind an authenticated HTTPS proxy or VPN. Keep account credentials and platform secrets private.
+---
 
 ## Troubleshooting
 
-- **Phone cannot connect locally:** confirm the phone and PC are on the same reachable local network, retry QR or mDNS discovery, and allow PulseDeck's HTTPS phone API on port 8002 through Windows Firewall. For manual entry, use `https://<PC IPv4 address>:8002`.
-- **Phone sign-in required after a server restart:** scan a fresh QR from the PC. The PC's remembered sign-in survives server restarts.
-- **Page not found in combined local mode:** run `npm run build` from `frontend/` before starting the backend.
-- **App volume is unavailable:** start audio in that app so Windows creates an active audio session.
-
-## Checks
-
-```powershell
-cd frontend
-npm run check
-```
-
-This builds the frontend and runs the backend payload validation unit tests.
-
+| Symptom | Fix |
+| --- | --- |
+| Phone cannot find PC over Wi-Fi | Confirm both devices are on the same network without client isolation, allow TCP `8002` and UDP `5353` on private networks in Windows Firewall, and retry QR pairing. |
+| Phone signed out after PC restart | Scan a fresh QR code from the PC. (PC sign-in survives restarts.) |
+| App volume missing | Play audio in that app so Windows creates an active audio session. |
+| `404` page in combined local mode | Run `npm run build` in `frontend/` before starting `backend\Server.py`. |
+| Dev frontend blocked by CORS | Add the exact dev origin (e.g. `http://<PC-IP>:5173`) to `PULSEDECK_ALLOWED_ORIGINS` before starting the backend. |
