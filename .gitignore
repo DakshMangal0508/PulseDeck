@@ -32,3 +32,8 @@ mobile/ios/Pods/
 mobile/ios/.symlinks/
 mobile/ios/Runner.xcodeproj/xcuserdata/
 .validation-mobile-*/
+.vscode/
+*.exe
+*.apk
+/mobile/*.png
+/mobile/*.xml

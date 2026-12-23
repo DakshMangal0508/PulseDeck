@@ -1,0 +1,37 @@
+# Normalize line endings across Windows, macOS, and Linux
+* text=auto eol=lf
+
+# Windows batch scripts require CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.apk binary
+*.aab binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.jar binary
+*.zip binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.sqlite binary
+*.sqlite3 binary
+*.db binary
+*.pdf binary
+
+# Generated bundles and lockfiles (collapsed in GitHub diffs & excluded from language stats)
+mobile/assets/web/** linguist-generated=true
+frontend/package-lock.json linguist-generated=true
+desktop/src-tauri/Cargo.lock linguist-generated=true
+mobile/pubspec.lock linguist-generated=true
