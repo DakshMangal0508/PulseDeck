@@ -1,6 +1,6 @@
 ﻿# PulseDeck product plan
 
-Updated: 2026-12-13
+Updated: 2026-12-23
 
 ## Product direction
 
@@ -52,8 +52,10 @@ PulseDeck is a landscape phone control deck designed and configured from the Win
 
 ## Verification status
 
-- Windows NSIS installer 0.1.11 built successfully on 2026-12-13.
-- Android APK 0.1.9 built successfully on 2026-12-13.
+- Windows NSIS installer config, Tauri `Cargo.toml`, `frontend/package.json`, and Flutter `pubspec.yaml` are synced at `0.1.20`.
+- Latest built binaries on disk are Windows installer `0.1.19` and Android APK `0.1.20` (both predate the Concept C logo and SVG brand mark — rebuild both for a clean `0.1.20` release).
+- Concept C Bento Control Surface logo, multi-resolution Windows `.ico`, Android/iOS icons, SVG favicon, in-app `PulseDeckMark`, GitHub hero banner, and GitHub Actions CI are in place.
+- Backend tests cover payload validation (`test_validation.py`) and Windows server helpers (`test_server_helpers.py`).
 - Earlier Android API 36 emulator sessions verified QR sign-in, authenticated settings reads, and USB/Wi-Fi route handoff. The latest editor and clock layout fixes still need a visual pass in the packaged PC app and on a physical phone.
 - Live service checks for OBS, Home Assistant, MQTT, and Discord remain outstanding. iOS device checks require macOS and Xcode.
 

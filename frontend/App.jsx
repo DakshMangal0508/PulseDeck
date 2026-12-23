@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import PulseDeckMark from './PulseDeckMark.jsx';
 import SpringButton from './SpringButton.jsx';
 import { API_BASE, apiRequest, clearAccountSession, getApiToken, isDocumentVisible, notifyNativeDashboardConnection, notifyNativePhoneSettings, streamRequest, withPhoneProxyKey } from './api.js';
 import PROFILES from './profiles.js';
@@ -2309,7 +2310,7 @@ export default function PulseDeck() {
         <div className="tauri-app-main">
         <header className="deck-main-header mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-5 sm:mb-7 sm:pb-6">
           <div className="flex items-center gap-3">
-            <div className="brand-mark"><Activity className="h-5 w-5" /></div>
+            <div className="brand-mark"><PulseDeckMark className="h-6 w-6" /></div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b9a2d5' }}>DECK</span></h1>
@@ -2342,7 +2343,7 @@ export default function PulseDeck() {
           <div className="mobile-layout-options phone-dashboard-editor">
             <header className="phone-editor-topbar">
               <div className="tauri-titlebar-drag-region" data-tauri-drag-region onDoubleClick={() => { void performDesktopWindowAction('toggle-maximize'); }} aria-hidden="true" />
-              <div className="phone-editor-brand"><div className="phone-editor-brand-mark"><Activity className="h-5 w-5" /></div><div><strong>PULSE<span>DECK</span></strong><small>Deck editor · {profile.label}</small></div></div>
+              <div className="phone-editor-brand"><div className="phone-editor-brand-mark"><PulseDeckMark className="h-6 w-6" /></div><div><strong>PULSE<span>DECK</span></strong><small>Deck editor · {profile.label}</small></div></div>
               <div className={`phone-editor-connection${activePhone?.connected ? ' is-connected' : ''}`} role="status"><span />{activePhone?.connected ? `Phone connected · ${(activePhone.connection_type || 'secure API').toUpperCase()}` : activePhone ? 'Phone offline' : 'No phone paired'}</div>
               <div className="phone-editor-top-actions">
                 <button type="button" onClick={() => setPhoneQrOpen(true)}>{activePhone ? 'Reconnect phone' : 'Connect phone'}</button>

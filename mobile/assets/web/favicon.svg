@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="pd-tile" x1="10" y1="14" x2="40" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9e82c4" />
+      <stop offset="100%" stop-color="#cbb7e3" />
+    </linearGradient>
+    <mask id="pd-cut">
+      <rect x="0" y="0" width="64" height="64" fill="#fff" />
+      <path d="M8 32h9l3.5-7 4.2 14 4.8-18 4.4 17 3.6-6H44" stroke="#000" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#121117" />
+  <rect x="10" y="16" width="29" height="32" rx="5" fill="url(#pd-tile)" mask="url(#pd-cut)" />
+  <rect x="42" y="16" width="12" height="14.5" rx="3.5" fill="#2c2838" />
+  <rect x="45.2" y="22.1" width="5.6" height="2.3" rx="1.15" fill="#b9a2d5" />
+  <rect x="42" y="33.5" width="12" height="14.5" rx="3.5" fill="#2c2838" />
+  <circle cx="48" cy="40.75" r="2" fill="#b9a2d5" />
+</svg>

@@ -7,6 +7,7 @@
 <p>Configure workspaces, pages, widget layouts, and launchers on your PC — then control media, volume, shortcuts, apps, OBS, Home Assistant, MQTT, and Discord straight from your phone.</p>
 
 <p>
+  <a href="https://github.com/DakshMangal0508/PulseDeck/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DakshMangal0508/PulseDeck/actions/workflows/ci.yml/badge.svg?style=for-the-badge&labelColor=18181f" /></a>
   <img alt="Version" src="https://img.shields.io/badge/version-0.1.20-a98bcf?style=for-the-badge&labelColor=18181f" />
   <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%2F%2011-b9a2d5?style=for-the-badge&logo=windows&logoColor=white&labelColor=18181f" />
   <img alt="Mobile" src="https://img.shields.io/badge/Flutter-Android%20%26%20iOS-b9a2d5?style=for-the-badge&logo=flutter&logoColor=white&labelColor=18181f" />

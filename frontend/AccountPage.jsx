@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, Check, KeyRound, LoaderCircle, Smartphone, X } from 'lucide-react';
+import { Check, KeyRound, LoaderCircle, Smartphone, X } from 'lucide-react';
 import { apiRequest, authRequest, clearAccountSession, getApiToken, saveAccountSession } from './api.js';
+import PulseDeckMark from './PulseDeckMark.jsx';
 import SpringButton from './SpringButton.jsx';
 
 const accountItemVariants = {
@@ -143,7 +144,7 @@ export default function AccountPage() {
         animate={leaving ? { opacity: 0, y: -18, scale: 0.985, filter: 'blur(3px)' } : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
         transition={{ type: 'spring', stiffness: 240, damping: 24, mass: 0.9 }}>
         <motion.div className="mb-7 flex items-center gap-3" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.14, duration: 0.36 }}>
-          <div className="brand-mark"><Activity className="h-5 w-5" /></div>
+          <div className="brand-mark"><PulseDeckMark className="h-6 w-6" /></div>
           <div>
             <div className="account-brand-line">
               <h1 className="text-sm font-bold tracking-[0.2em] text-white">PULSE<span className="brand-accent" style={{ color: '#b9a2d5' }}>DECK</span></h1>
