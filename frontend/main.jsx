@@ -6,6 +6,7 @@ import ErrorPage from './ErrorPage.jsx';
 import { API_BASE, saveAccountSession, withPhoneProxyKey } from './api.js';
 import './style.css';
 import './phone-editor.css';
+import './studio-revamp.css';
 
 const AccountPage = lazy(() => import('./AccountPage.jsx'));
 const ProfilePage = lazy(() => import('./ProfilePage.jsx'));

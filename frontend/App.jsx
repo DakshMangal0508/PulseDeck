@@ -1,14 +1,16 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import PulseDeckMark from './PulseDeckMark.jsx';
+import AppearancePopover from './AppearancePopover.jsx';
+import { loadAppearance, normalizeAppearance, saveAppearance } from './appearance.js';
 import SpringButton from './SpringButton.jsx';
 import { API_BASE, apiRequest, clearAccountSession, getApiToken, isDocumentVisible, notifyNativeDashboardConnection, notifyNativePhoneSettings, streamRequest, withPhoneProxyKey } from './api.js';
 import PROFILES from './profiles.js';
 import TouchVolumePill from './VolumeControl.jsx';
 import SportsScores from './SportsScores.jsx';
 import {
-  Activity, Battery, Bluetooth, CalendarDays, Check, ChevronRight, Clock3, LoaderCircle,
-  Pause, Play, Plus, RefreshCw, Shapes, SkipBack, SkipForward,
+  Activity, ArrowDown, ArrowUp, Battery, Bluetooth, CalendarDays, Check, ChevronRight, Clock3, GripVertical, LoaderCircle,
+  MoreHorizontal, Palette, Pause, Play, Plus, RefreshCw, Shapes, SkipBack, SkipForward,
   Volume2, Wifi, Smartphone, Pencil, Trash2, X, Save, Music2, UserRound, Copy,
   Globe2, Code2, Folder, FileText, House, Minus, Square,
 } from 'lucide-react';
@@ -628,6 +630,36 @@ export default function PulseDeck() {
   const [phoneIntegrationsOpen, setPhoneIntegrationsOpen] = useState(false);
   const [phoneEditorView, setPhoneEditorView] = useState('layout');
   const [phonePreviewInteractive, setPhonePreviewInteractive] = useState(false);
+  const [appearance, setAppearance] = useState(() => loadAppearance());
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const updateAppearance = (next) => {
+    const clean = saveAppearance(next);
+    setAppearance(clean);
+  };
+  useEffect(() => {
+    const frame = phonePreviewRef.current;
+    if (!frame || !showDesktopTools) return;
+    frame.contentWindow?.postMessage({ type: 'pulsedeck-appearance', appearance }, window.location.origin);
+  }, [appearance, showDesktopTools, phoneEditorView]);
+  useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'pulsedeck-appearance') {
+        setAppearance(normalizeAppearance(event.data.appearance));
+      }
+    };
+    const handleStorage = (event) => {
+      if (event.key === 'pulsedeck-appearance-v1' && event.newValue) {
+        try { setAppearance(normalizeAppearance(JSON.parse(event.newValue))); } catch { /* ignore */ }
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('message', handleMessage);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
   const [openPhoneIntegration, setOpenPhoneIntegration] = useState('');
   const [widgetSearch, setWidgetSearch] = useState('');
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
@@ -2240,10 +2272,12 @@ export default function PulseDeck() {
   const frameWidth = showDesktopTools ? '' : 'max-w-[1440px]';
 
   return (
-    <MotionConfig reducedMotion={isMobileCompanion ? 'always' : 'user'}>
-    <main data-theme="dark" data-mobile-app={isMobileCompanion || isPhonePreview ? 'true' : undefined} data-phone-preview={isPhonePreview ? 'true' : undefined} data-phone-preview-interactive={phonePreviewInteractive ? 'true' : undefined} data-phone-configurator={showDesktopTools ? 'true' : undefined} className="deck-shell min-h-screen overflow-x-clip px-3 py-4 text-zinc-100 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+    <MotionConfig reducedMotion="user">
+    <main data-theme="dark" data-palette={appearance.theme} data-font={appearance.font} data-bg={appearance.bg} data-mobile-app={isMobileCompanion || isPhonePreview ? 'true' : undefined} data-phone-preview={isPhonePreview ? 'true' : undefined} data-phone-preview-interactive={phonePreviewInteractive ? 'true' : undefined} data-phone-configurator={showDesktopTools ? 'true' : undefined} className="deck-shell min-h-screen overflow-x-clip px-3 py-4 text-zinc-100 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+      <div className="pd-bg-layer" aria-hidden="true" />
       <div className="deck-orb deck-orb-one" />
       <div className="deck-orb deck-orb-two" />
+      {appearanceOpen && <AppearancePopover appearance={appearance} onChange={updateAppearance} onClose={() => setAppearanceOpen(false)} />}
       <div className={`deck-content relative z-10 mx-auto flex min-h-[calc(100vh-2rem)] w-full flex-col ${frameWidth}${showDesktopTools ? ' tauri-app-layout' : ''}`}>
         {showDesktopTools && <aside className="phone-link-sidebar" aria-label="Connected phone status">
           <div className="phone-sidebar-heading">
@@ -2324,6 +2358,7 @@ export default function PulseDeck() {
 
           {showDesktopTools && <div className="tauri-titlebar-drag-region" data-tauri-drag-region onDoubleClick={() => { void performDesktopWindowAction('toggle-maximize'); }} aria-hidden="true" />}
           <div className="deck-header-actions">
+            {isMobileCompanion && <SpringButton type="button" className="pd-mobile-style-btn" aria-label="Appearance settings" title="Themes, fonts & background" onClick={() => setAppearanceOpen(true)}><Palette className="h-4 w-4" /></SpringButton>}
             {isMobileCompanion && <SpringButton type="button" className="icon-button" aria-label="Phone connection tools" title="Phone connection tools" onClick={() => window.PulseDeckNative?.postMessage(JSON.stringify({ event: 'phone_tools' }))}><SlidersHorizontal className="h-4 w-4" /></SpringButton>}
             {showDesktopTools && <SpringButton type="button" className="dashboard-editor-launch" onClick={() => setMobileLayoutOpen(true)} title="Edit the phone dashboard"><SlidersHorizontal className="h-4 w-4" /><span>Edit phone dashboard</span></SpringButton>}
             <SpringButton type="button" className="icon-button" aria-label="Open account" title="Account" onClick={() => window.location.assign('/?view=profile')}><UserRound className="h-4 w-4" /></SpringButton>
@@ -2341,29 +2376,37 @@ export default function PulseDeck() {
 
         {showDesktopTools && mobileLayoutOpen && <section className="mobile-layout-tools is-open" aria-label="Phone dashboard layout">
           <div className="mobile-layout-options phone-dashboard-editor">
-            <header className="phone-editor-topbar">
+            <header className="phone-editor-topbar pd-unified-topbar">
               <div className="tauri-titlebar-drag-region" data-tauri-drag-region onDoubleClick={() => { void performDesktopWindowAction('toggle-maximize'); }} aria-hidden="true" />
-              <div className="phone-editor-brand"><div className="phone-editor-brand-mark"><PulseDeckMark className="h-6 w-6" /></div><div><strong>PULSE<span>DECK</span></strong><small>Deck editor · {profile.label}</small></div></div>
-              <div className={`phone-editor-connection${activePhone?.connected ? ' is-connected' : ''}`} role="status"><span />{activePhone?.connected ? `Phone connected · ${(activePhone.connection_type || 'secure API').toUpperCase()}` : activePhone ? 'Phone offline' : 'No phone paired'}</div>
-              <div className="phone-editor-top-actions">
-                <button type="button" onClick={() => setPhoneQrOpen(true)}>{activePhone ? 'Reconnect phone' : 'Connect phone'}</button>
-                <button type="button" onClick={() => setPhoneIntegrationsOpen((open) => !open)} aria-expanded={phoneIntegrationsOpen}><SlidersHorizontal className="h-4 w-4" /> Integrations</button>
-                <button type="button" onClick={revertPhoneDashboardSettings} disabled={!phoneDashboardSettingsDirty || phoneDashboardSaving}><span aria-hidden="true">↶</span> Revert</button>
-                <button type="button" className="phone-editor-save" onClick={() => void savePhoneDashboardSettings()} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || !phoneDashboardSettingsDirty || phoneDashboardSaving}><Save className="h-4 w-4" /> {phoneDashboardSaving ? 'Saving…' : 'Save'}</button>
+              <div className="pd-topbar-left">
+                <div className="phone-editor-brand"><div className="phone-editor-brand-mark"><PulseDeckMark className="h-6 w-6" /></div><div><strong>PULSE<span>DECK</span></strong></div></div>
+                <span className="pd-topbar-divider pd-hide-compact" aria-hidden="true" />
+                <nav className="pd-inline-workspaces" aria-label="Deck workspaces">
+                  {profiles.map((item) => {
+                    const Icon = PHOSPHOR_PROFILE_ICONS[item.id] || item.icon || Shapes;
+                    return <button type="button" key={item.id} aria-pressed={activeProfile === item.id} className={activeProfile === item.id ? 'is-active' : ''} onClick={() => { setAutoSwitch(false); setActiveProfile(item.id); }}><Icon className="h-3.5 w-3.5" /><span>{item.label}</span></button>;
+                  })}
+                  <button type="button" className="pd-ws-action" onClick={() => openProfileEditor(profile)} title="Manage current workspace"><Pencil className="h-3 w-3" /><span className="pd-hide-compact">Manage</span></button>
+                  <button type="button" className="pd-ws-action" onClick={() => openProfileEditor()} title="Add workspace"><Plus className="h-3 w-3" /></button>
+                </nav>
+              </div>
+              <div className="pd-topbar-right">
+                <div className={`phone-editor-connection pd-status-pill pd-hide-compact${activePhone?.connected ? ' is-connected' : ''}`} role="status"><span />{activePhone?.connected ? `Connected · ${(activePhone.connection_type || 'wi-fi').toUpperCase()}` : activePhone ? 'Phone offline' : 'No phone'}</div>
+                <button type="button" className="pd-topbar-btn is-accent" onClick={() => setAppearanceOpen(true)} title="Themes, fonts & background"><Palette className="h-3.5 w-3.5" /><span className="pd-hide-compact">Style</span></button>
+                <button type="button" className="pd-topbar-btn" onClick={() => setPhoneQrOpen(true)}>{activePhone ? 'Reconnect' : 'Connect'}</button>
+                <button type="button" className="pd-topbar-btn" onClick={() => setPhoneIntegrationsOpen((open) => !open)} aria-expanded={phoneIntegrationsOpen}><SlidersHorizontal className="h-3.5 w-3.5" /><span className="pd-hide-compact">Integrations</span></button>
+                <button type="button" className="pd-topbar-btn" onClick={revertPhoneDashboardSettings} disabled={!phoneDashboardSettingsDirty || phoneDashboardSaving} title="Revert unsaved changes">Revert</button>
+                <button type="button" className="pd-topbar-btn pd-primary-save" onClick={() => void savePhoneDashboardSettings()} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || !phoneDashboardSettingsDirty || phoneDashboardSaving}><Save className="h-3.5 w-3.5" /><span>{phoneDashboardSaving ? 'Saving…' : 'Save'}</span></button>
                 <div className="tauri-window-controls" aria-label="Window controls"><button type="button" className="tauri-window-control" aria-label="Minimize window" title="Minimize" onClick={() => { void performDesktopWindowAction('minimize'); }}><Minus className="h-4 w-4" /></button><button type="button" className="tauri-window-control" aria-label="Maximize or restore window" title="Maximize or restore" onClick={() => { void performDesktopWindowAction('toggle-maximize'); }}><Square className="h-3.5 w-3.5" /></button><button type="button" className="tauri-window-control tauri-window-close" aria-label="Close window" title="Close" onClick={() => { void performDesktopWindowAction('close'); }}><X className="h-4 w-4" /></button></div>
               </div>
             </header>
-            <p className="phone-layout-sync-status" role="status">{!online ? 'Connect PulseDeck to save your deck.' : !phoneDashboardSettingsLoaded ? 'Loading deck settings...' : !phoneDashboardSettingsAvailable ? `Deck settings unavailable: ${phoneDashboardSettingsLoadError || 'check the PC connection and try again.'}` : phoneDashboardSaveError ? <>Could not save: {phoneDashboardSaveError} <button type="button" onClick={() => void savePhoneDashboardSettings()}>Retry</button></> : phoneDashboardSaving ? 'Saving changes to this PC...' : phoneDashboardSettingsDirty ? 'Unsaved changes · Save to sync them to your phone.' : 'Saved on this PC · ready to sync to your phone.'}</p>
-            <nav className="phone-editor-workspaces" aria-label="Deck workspaces">
-              <span>WORKSPACE</span>
-              {profiles.map((item) => {
-                const Icon = PHOSPHOR_PROFILE_ICONS[item.id] || item.icon || Shapes;
-                return <button type="button" key={item.id} aria-pressed={activeProfile === item.id} className={activeProfile === item.id ? 'is-active' : ''} onClick={() => { setAutoSwitch(false); setActiveProfile(item.id); }}><Icon className="h-4 w-4" /><span>{item.label}</span></button>;
-              })}
-              <button type="button" className="phone-editor-workspace-manage" onClick={() => openProfileEditor(profile)}><Pencil className="h-3.5 w-3.5" /><span>Manage</span></button>
-              <button type="button" className="phone-editor-workspace-manage" onClick={() => openProfileEditor()}><Plus className="h-3.5 w-3.5" /><span>Workspace</span></button>
-            </nav>
-            <div className="phone-editor-workbench">
+            {(!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || phoneDashboardSaveError || phoneDashboardSaving || phoneDashboardSettingsDirty) && (
+              <div className={`pd-sync-banner${phoneDashboardSaveError || !phoneDashboardSettingsAvailable ? ' is-error' : ''}`} role="status">
+                <span>{!online ? 'Connect PulseDeck to save your deck.' : !phoneDashboardSettingsLoaded ? 'Loading deck settings…' : !phoneDashboardSettingsAvailable ? `Deck settings unavailable: ${phoneDashboardSettingsLoadError || 'check the PC connection and try again.'}` : phoneDashboardSaveError ? `Could not save: ${phoneDashboardSaveError}` : phoneDashboardSaving ? 'Saving changes to this PC…' : 'Unsaved changes · press Save to sync them to your phone.'}</span>
+                {phoneDashboardSaveError && <button type="button" onClick={() => void savePhoneDashboardSettings()}>Retry</button>}
+              </div>
+            )}
+            <div className="phone-editor-workbench pd-three-col">
               <aside className="phone-editor-pages-panel" aria-label="Phone pages">
                 <div className="phone-editor-panel-heading"><h2>Pages</h2><span>{shownPhonePages.length} shown</span></div>
                 <div className="phone-page-tabs" role="tablist" aria-label="Phone pages">{mobileLayout.pages.map((page, index) => {
@@ -2371,27 +2414,45 @@ export default function PulseDeck() {
                   const isHome = page.id === mobileLayout.home_page;
                   return <button key={page.id} type="button" role="tab" aria-selected={page.id === pageId} aria-label={`${label}${isHome ? ', home page' : ''}${page.shown ? '' : ', hidden from phone'}`} className={`${page.id === pageId ? 'is-active' : ''}${isHome ? ' is-home' : ''}${page.shown ? '' : ' is-hidden'}`} onClick={() => selectPhonePage(page.id)}><small>{index + 1}</small><span>{label}</span>{isHome && <House className="phone-page-home-icon" aria-label="Home page" />}<em>{page.visible.length}</em></button>;
                 })}</div>
-                <select className="phone-editor-new-page" aria-label="Add page from template" value="" onChange={(event) => { const template = PHONE_PAGE_TEMPLATES.find((item) => item.id === event.target.value); if (template) addPhonePage(template); }} disabled={mobileLayout.pages.length >= 48}><option value="">＋ Add page from template…</option>{PHONE_PAGE_TEMPLATES.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}</select>
+                <select className="phone-editor-new-page" aria-label="Add page from template" value="" onChange={(event) => { const template = PHONE_PAGE_TEMPLATES.find((item) => item.id === event.target.value); if (template) addPhonePage(template); }} disabled={mobileLayout.pages.length >= 48}><option value="">＋ Add from template…</option>{PHONE_PAGE_TEMPLATES.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}</select>
                 <button type="button" className="phone-editor-import-page" onClick={() => phonePageImportRef.current?.click()} disabled={mobileLayout.pages.length >= 48}>Import page</button>
                 <input ref={phonePageImportRef} type="file" accept="application/json,.json" hidden onChange={importPhonePage} />
-                <div className="phone-editor-page-note">Drag widgets on the canvas to arrange this page. The first shown page opens when the phone connects.</div>
+                <div className="phone-editor-page-note">First shown page opens on connect.</div>
               </aside>
-              <main className="phone-editor-main">
-                <div className="phone-editor-page-heading"><div><span className="phone-editor-eyebrow">WORKSPACE · {profile.label.toUpperCase()}</span><h1>{getPhonePageLabel(activePhonePage, mobileLayout.pages)}</h1><p>Landscape deck · arrange widgets on a fixed 12 × 6 phone canvas.</p></div><div className="phone-editor-heading-actions"><div className="phone-editor-view-switch" role="tablist" aria-label="Editor view"><button type="button" role="tab" aria-selected={phoneEditorView === 'layout'} className={phoneEditorView === 'layout' ? 'is-active' : ''} onClick={() => setPhoneEditorView('layout')}>Layout</button><button type="button" role="tab" aria-selected={phoneEditorView === 'preview'} className={phoneEditorView === 'preview' ? 'is-active' : ''} onClick={() => setPhoneEditorView('preview')}>Live preview</button></div><span className="phone-editor-format-badge">LANDSCAPE · 16:9</span></div></div>
-                <section className="phone-page-settings-card" aria-label="Page settings">
-                  <div className="phone-page-settings-top"><div className="phone-page-icon">⌖</div><input aria-label="Page name" value={activePhonePage.name} maxLength={32} onChange={(event) => updateMobileLayout((page) => ({ ...page, name: event.target.value }))} /><label className="phone-page-shown"><input type="checkbox" checked={activePhonePage.shown} disabled={activePhonePage.shown && mobileLayout.pages.filter((page) => page.shown).length <= 1} onChange={(event) => setPhonePageShown(activePhonePage.id, event.target.checked)} /><span>{activePhonePage.shown ? 'Shown on phone' : 'Hidden on phone'}</span></label><div className="phone-page-reorder"><button type="button" aria-label="Move page earlier" onClick={() => movePhonePage(activePhonePage.id, -1)} disabled={mobileLayout.pages.findIndex((page) => page.id === activePhonePage.id) === 0}>↑</button><button type="button" aria-label="Move page later" onClick={() => movePhonePage(activePhonePage.id, 1)} disabled={mobileLayout.pages.findIndex((page) => page.id === activePhonePage.id) === mobileLayout.pages.length - 1}>↑</button></div></div>
-                  <div className="phone-page-settings-actions"><select aria-label="Replace page with template" value="" onChange={(event) => { const template = PHONE_PAGE_TEMPLATES.find((item) => item.id === event.target.value); if (template) replacePhonePage(template); }}><option value="">Replace with template…</option>{PHONE_PAGE_TEMPLATES.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}</select><button type="button" onClick={duplicatePhonePage} disabled={mobileLayout.pages.length >= 48}>Duplicate page</button><button type="button" onClick={clearPhonePage}>Clear widgets</button><button type="button" onClick={() => setPhoneHomePage(activePhonePage.id)} disabled={activePhonePage.id === mobileLayout.home_page || !activePhonePage.shown}>Set as home</button><button type="button" className="phone-page-delete" onClick={removePhonePage} disabled={mobileLayout.pages.length <= 1}>Delete page</button></div>
-                  <details className="phone-page-advanced"><summary>More page options</summary><div className="phone-page-advanced-actions"><button type="button" onClick={exportPhonePage}>Export page</button><label className="phone-page-return">Return to home after<select aria-label="Return to home after" value={mobileLayout.return_home_after_seconds} onChange={(event) => setPhoneReturnHome(Number(event.target.value))}><option value={0}>Never</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={90}>1.5 minutes</option><option value={120}>2 minutes</option><option value={300}>5 minutes</option></select></label></div></details>
-                </section>
+              <main className="phone-editor-main pd-stage-main">
+                <div className="pd-page-bar">
+                  <div className="pd-page-bar-left">
+                    <span className="phone-editor-eyebrow">{profile.label}</span>
+                    <input className="pd-page-title-input" aria-label="Page name" value={activePhonePage.name} maxLength={32} onChange={(event) => updateMobileLayout((page) => ({ ...page, name: event.target.value }))} />
+                    <label className="pd-page-shown-toggle"><input type="checkbox" checked={activePhonePage.shown} disabled={activePhonePage.shown && mobileLayout.pages.filter((page) => page.shown).length <= 1} onChange={(event) => setPhonePageShown(activePhonePage.id, event.target.checked)} /><span>{activePhonePage.shown ? 'Shown' : 'Hidden'}</span></label>
+                  </div>
+                  <div className="pd-page-bar-right">
+                    <div className="phone-editor-view-switch" role="tablist" aria-label="Editor view"><button type="button" role="tab" aria-selected={phoneEditorView === 'layout'} className={phoneEditorView === 'layout' ? 'is-active' : ''} onClick={() => setPhoneEditorView('layout')}>Layout</button><button type="button" role="tab" aria-selected={phoneEditorView === 'preview'} className={phoneEditorView === 'preview' ? 'is-active' : ''} onClick={() => setPhoneEditorView('preview')}>Live preview</button></div>
+                    <div className="pd-reorder-group">
+                      <button type="button" className="pd-icon-btn" aria-label="Move page earlier" title="Move page earlier" onClick={() => movePhonePage(activePhonePage.id, -1)} disabled={mobileLayout.pages.findIndex((page) => page.id === activePhonePage.id) === 0}><ArrowUp className="h-3.5 w-3.5" /></button>
+                      <button type="button" className="pd-icon-btn" aria-label="Move page later" title="Move page later" onClick={() => movePhonePage(activePhonePage.id, 1)} disabled={mobileLayout.pages.findIndex((page) => page.id === activePhonePage.id) === mobileLayout.pages.length - 1}><ArrowDown className="h-3.5 w-3.5" /></button>
+                    </div>
+                    <details className="pd-page-overflow">
+                      <summary aria-label="More page actions" title="More page actions"><MoreHorizontal className="h-4 w-4" /></summary>
+                      <div className="pd-page-overflow-menu">
+                        <select aria-label="Replace page with template" value="" onChange={(event) => { const template = PHONE_PAGE_TEMPLATES.find((item) => item.id === event.target.value); if (template) replacePhonePage(template); }}><option value="">Replace with template…</option>{PHONE_PAGE_TEMPLATES.map((template) => <option value={template.id} key={template.id}>{template.name}</option>)}</select>
+                        <button type="button" onClick={duplicatePhonePage} disabled={mobileLayout.pages.length >= 48}>Duplicate page</button>
+                        <button type="button" onClick={clearPhonePage}>Clear widgets</button>
+                        <button type="button" onClick={() => setPhoneHomePage(activePhonePage.id)} disabled={activePhonePage.id === mobileLayout.home_page || !activePhonePage.shown}>Set as home</button>
+                        <button type="button" onClick={exportPhonePage}>Export page JSON</button>
+                        <label className="pd-overflow-field">Return to home after<select aria-label="Return to home after" value={mobileLayout.return_home_after_seconds} onChange={(event) => setPhoneReturnHome(Number(event.target.value))}><option value={0}>Never</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={90}>1.5 minutes</option><option value={120}>2 minutes</option><option value={300}>5 minutes</option></select></label>
+                        <button type="button" className="is-danger" onClick={removePhonePage} disabled={mobileLayout.pages.length <= 1}>Delete page</button>
+                      </div>
+                    </details>
+                  </div>
+                </div>
                 <div className={`phone-editor-layout-row is-${phoneEditorView}`}>
                   <section className="phone-editor-live-stage" aria-label="Live phone deck preview">
-                    <div className="phone-editor-canvas-heading"><div><span className="phone-editor-eyebrow">LIVE DECK PREVIEW</span><strong>{profile.label} · {getPhonePageLabel(activePhonePage, mobileLayout.pages)}</strong></div><span>{phoneEditorView === 'preview' ? 'Interactive phone view' : 'Current phone data'}</span></div>
+                    <div className="phone-editor-canvas-heading"><div><span className="phone-editor-eyebrow">LIVE DECK PREVIEW</span><strong>{profile.label} · {getPhonePageLabel(activePhonePage, mobileLayout.pages)}</strong></div><span>Interactive 16:9</span></div>
                     <div className="phone-preview-device is-landscape"><iframe ref={phonePreviewRef} className="phone-live-preview" key={profile.id} title={`${profile.label} live landscape phone deck preview`} src="/?pulsedeckMobile=1&pulsedeckPreview=1" loading="lazy" /></div>
-                    <p className="phone-editor-canvas-hint">{phoneEditorView === 'preview' ? 'This is the real deck with live PC data. Tap its controls or switch to Layout to edit widgets.' : 'Drag widgets to arrange them. Drag a corner to resize, or select a widget to edit its settings.'}</p>
-                    <div className="mobile-layout-presets"><div className="mobile-layout-current"><span>Layout preset</span><strong>{activeMobilePreset?.label || 'Custom'}</strong></div><div className="mobile-layout-preset-buttons">{MOBILE_LAYOUT_PRESETS.map((preset) => <button type="button" key={preset.id} aria-pressed={activeMobilePreset?.id === preset.id} className={activeMobilePreset?.id === preset.id ? 'is-active' : ''} onClick={() => { if (!online || !phoneDashboardSettingsLoaded) return; updateMobileLayout((page) => ({ ...page, order: preset.order, landscape_order: preset.order, visible: preset.visible })); setToast(`${preset.label} deck layout applied to ${profile.label}`); }} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}>{preset.label}</button>)}</div></div>
                   </section>
                   <section className="phone-editor-canvas-panel" aria-label="Phone dashboard canvas">
-                    <div className="phone-editor-canvas-heading"><div><span className="phone-editor-eyebrow">PHONE CANVAS</span><strong>{getPhonePageLabel(activePhonePage, mobileLayout.pages)}</strong></div><span>{mobileSections.length} widgets</span></div>
+                    <div className="phone-editor-canvas-heading"><div><span className="phone-editor-eyebrow">12 × 6 CANVAS</span><strong>{getPhonePageLabel(activePhonePage, mobileLayout.pages)}</strong></div><span>{mobileSections.length} widgets · drag or resize</span></div>
                     <div className="phone-layout-grid is-landscape" data-dragging-widget={draggingPhoneWidgetId || undefined} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
                       event.preventDefault();
                       const dragged = event.dataTransfer.getData('text/plain');
@@ -2416,7 +2477,7 @@ export default function PulseDeck() {
                         const label = MOBILE_SECTIONS.find(([sectionId]) => sectionId === id)?.[1] || id;
                         const Icon = ({ player: Music2, clock: Clock3, volume: Volume2, shortcuts: Lightning, apps: Shapes, obs: Activity, home_assistant: House, mqtt: Globe2, custom_actions: Plus, discord: Globe2 })[id] || Shapes;
                         const placement = getWidgetPlacement(activePhonePage, id, designOrientation);
-                        return <button type="button" key={id} className={`phone-layout-widget${selectedPhoneWidget === id ? ' is-selected' : ''}${draggingPhoneWidgetId === id ? ' is-dragging' : ''}`} style={{ gridColumn: `${placement.x + 1} / span ${placement.w}`, gridRow: `${placement.y + 1} / span ${placement.h}` }} onClick={() => setSelectedPhoneWidgetId(id)} onPointerDown={(event) => startPhoneWidgetMove(event, id, placement)} onPointerMove={(event) => movePhoneWidget(event, id)} onPointerUp={(event) => finishPhoneWidgetMove(event, id)} onPointerCancel={(event) => finishPhoneWidgetMove(event, id)}><Icon className="phone-layout-widget-icon" /><span className="phone-layout-widget-copy"><strong>{label}</strong><small>{`${placement.w} × ${placement.h} cells · column ${placement.x + 1}, row ${placement.y + 1}`}</small></span><span className="phone-layout-widget-grip">â ¿</span><span className="phone-layout-widget-resize" role="slider" tabIndex={0} aria-label={`Resize ${label} widget`} aria-valuemin={1} aria-valuemax={PHONE_GRID_ROWS} aria-valuenow={placement.h} title="Drag to resize" onKeyDown={(event) => { if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return; event.preventDefault(); updateMobileLayout((page) => updateWidgetPlacement(page, id, designOrientation, { h: Math.min(PHONE_GRID_ROWS, Math.max(1, placement.h + (event.key === 'ArrowUp' ? 1 : -1))) })); }} onPointerDown={(event) => {
+                        return <button type="button" key={id} className={`phone-layout-widget${selectedPhoneWidget === id ? ' is-selected' : ''}${draggingPhoneWidgetId === id ? ' is-dragging' : ''}`} style={{ gridColumn: `${placement.x + 1} / span ${placement.w}`, gridRow: `${placement.y + 1} / span ${placement.h}` }} onClick={() => setSelectedPhoneWidgetId(id)} onPointerDown={(event) => startPhoneWidgetMove(event, id, placement)} onPointerMove={(event) => movePhoneWidget(event, id)} onPointerUp={(event) => finishPhoneWidgetMove(event, id)} onPointerCancel={(event) => finishPhoneWidgetMove(event, id)}><Icon className="phone-layout-widget-icon" /><span className="phone-layout-widget-copy"><strong>{label}</strong><small>{`${placement.w} × ${placement.h} · col ${placement.x + 1}, row ${placement.y + 1}`}</small></span><span className="phone-layout-widget-grip" aria-hidden="true"><GripVertical className="h-3.5 w-3.5" /></span><span className="phone-layout-widget-resize" role="slider" tabIndex={0} aria-label={`Resize ${label} widget`} aria-valuemin={1} aria-valuemax={PHONE_GRID_ROWS} aria-valuenow={placement.h} title="Drag to resize" onKeyDown={(event) => { if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return; event.preventDefault(); updateMobileLayout((page) => updateWidgetPlacement(page, id, designOrientation, { h: Math.min(PHONE_GRID_ROWS, Math.max(1, placement.h + (event.key === 'ArrowUp' ? 1 : -1))) })); }} onPointerDown={(event) => {
                           event.preventDefault(); event.stopPropagation();
                           const handle = event.currentTarget;
                           const pointerId = event.pointerId;
@@ -2450,21 +2511,23 @@ export default function PulseDeck() {
                       })}
                       {mobileSections.length === 0 && <div className="phone-layout-empty">Add a widget from the catalog to start this page.</div>}
                     </div>
-                    <p className="phone-editor-canvas-hint">Drag widgets to reorder them. Select a widget to set its size and phone permissions.</p>
-                    <div className="mobile-layout-presets"><div className="mobile-layout-current"><span>Layout preset</span><strong>{activeMobilePreset?.label || 'Custom'}</strong></div><div className="mobile-layout-preset-buttons">{MOBILE_LAYOUT_PRESETS.map((preset) => <button type="button" key={preset.id} aria-pressed={activeMobilePreset?.id === preset.id} className={activeMobilePreset?.id === preset.id ? 'is-active' : ''} onClick={() => { if (!online || !phoneDashboardSettingsLoaded) return; updateMobileLayout((page) => ({ ...page, order: preset.order, landscape_order: preset.order, visible: preset.visible })); setToast(`${preset.label} phone layout applied to ${profile.label}`); }} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}>{preset.label}</button>)}</div></div>
                   </section>
-                  <aside className="phone-editor-inspector" aria-label="Widget options and catalog">
-                    <section className="phone-editor-inspector-card"><div className="phone-widget-catalog-heading"><div><span className="phone-editor-eyebrow">WIDGET PALETTE</span><p>Add a widget</p></div><input type="search" aria-label="Search phone widgets" placeholder="Search widgets" value={widgetSearch} onChange={(event) => setWidgetSearch(event.target.value)} /></div><div className="phone-widget-catalog">{MOBILE_SECTIONS.filter(([id, label]) => !mobileSections.includes(id) && `${id} ${label}`.toLowerCase().includes(widgetSearch.toLowerCase())).map(([id, label]) => <button type="button" key={id} draggable={online && phoneDashboardSettingsLoaded && phoneDashboardSettingsAvailable} onDragStart={(event) => { event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'copy'; }} onClick={() => { setSelectedPhoneWidgetId(id); updateMobileLayout((page) => ({ ...page, order: [...(page[`${designOrientation}_order`] || page.order), id], visible: [...page.visible, id] })); }} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable} aria-label={`Add ${label} widget`}><Plus className="h-3.5 w-3.5" /><span>{label}</span></button>)}</div>{MOBILE_SECTIONS.every(([id]) => mobileSections.includes(id)) && <p className="phone-widget-catalog-empty">All available widgets are on this page.</p>}</section>
-                    {selectedPhoneWidget && (() => {
-                      const id = selectedPhoneWidget;
-                      const label = MOBILE_SECTIONS.find(([sectionId]) => sectionId === id)?.[1] || id;
-                      const placement = getWidgetPlacement(activePhonePage, id, designOrientation);
-                      const orderIndex = mobileSectionOrder.indexOf(id);
-                      return <section className="phone-editor-inspector-card phone-editor-widget-settings" data-phone-widget-editor={id}><div><span className="phone-editor-eyebrow">WIDGET SETTINGS</span><h2>{label}</h2><p>Choose how this control appears on the phone.</p></div><label className="phone-editor-option"><span>Show on phone</span><input type="checkbox" checked={mobileSections.includes(id)} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable} onChange={() => updateMobileLayout((page) => ({ ...page, visible: page.visible.includes(id) ? (page.visible.length > 1 ? page.visible.filter((item) => item !== id) : page.visible) : [...page.visible, id] }))} /></label>{['obs', 'home_assistant', 'mqtt', 'custom_actions', 'discord'].includes(id) && <label className="phone-editor-option"><span>Allow phone controls</span><input type="checkbox" checked={activePhonePage.placements?.[id]?.allow_control === true} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable} onChange={(event) => updateMobileLayout((page) => ({ ...page, placements: { ...page.placements, [id]: { ...(page.placements?.[id] || DEFAULT_WIDGET_SIZE[id]), allow_control: event.target.checked } } }))} /></label>}<div className="phone-editor-size-row"><label>Width<select value={placement.w} onChange={(event) => updateMobileLayout((page) => updateWidgetPlacement(page, id, designOrientation, { w: Number(event.target.value) }))} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}><option value={12}>Full width</option><option value={8}>Two thirds</option><option value={6}>Half width</option><option value={4}>One third</option><option value={3}>Quarter width</option></select></label><label>Height<select value={placement.h} onChange={(event) => updateMobileLayout((page) => updateWidgetPlacement(page, id, designOrientation, { h: Number(event.target.value) }))} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}><option value={1}>1 row</option><option value={2}>2 rows</option><option value={3}>3 rows</option><option value={4}>4 rows</option><option value={5}>5 rows</option><option value={6}>6 rows</option></select></label></div><div className="phone-editor-widget-actions"><button type="button" disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || orderIndex <= 0} onClick={() => updateMobileLayout((page) => { const key = `${designOrientation}_order`; const order = [...(page[key] || page.order)]; [order[orderIndex - 1], order[orderIndex]] = [order[orderIndex], order[orderIndex - 1]]; return { ...page, order, [key]: order }; })}>Move earlier</button><button type="button" disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || orderIndex < 0 || orderIndex >= mobileSectionOrder.length - 1} onClick={() => updateMobileLayout((page) => { const key = `${designOrientation}_order`; const order = [...(page[key] || page.order)]; [order[orderIndex], order[orderIndex + 1]] = [order[orderIndex + 1], order[orderIndex]]; return { ...page, order, [key]: order }; })}>Move later</button></div></section>;
-                    })()}
-                  </aside>
+                </div>
+                <div className="pd-preset-bar">
+                  <div className="pd-preset-bar-label"><span>Layout preset</span><strong>{activeMobilePreset?.label || 'Custom'}</strong></div>
+                  <div className="pd-preset-bar-buttons">{MOBILE_LAYOUT_PRESETS.map((preset) => <button type="button" key={preset.id} aria-pressed={activeMobilePreset?.id === preset.id} className={activeMobilePreset?.id === preset.id ? 'is-active' : ''} onClick={() => { if (!online || !phoneDashboardSettingsLoaded) return; updateMobileLayout((page) => ({ ...page, order: preset.order, landscape_order: preset.order, visible: preset.visible })); setToast(`${preset.label} layout applied to ${profile.label}`); }} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}>{preset.label}</button>)}</div>
                 </div>
               </main>
+              <aside className="phone-editor-inspector pd-right-rail" aria-label="Widget options and catalog">
+                <section className="phone-editor-inspector-card"><div className="phone-widget-catalog-heading"><div><span className="phone-editor-eyebrow">WIDGET PALETTE</span><p>Add a widget</p></div><input type="search" aria-label="Search phone widgets" placeholder="Search…" value={widgetSearch} onChange={(event) => setWidgetSearch(event.target.value)} /></div><div className="phone-widget-catalog">{MOBILE_SECTIONS.filter(([id, label]) => !mobileSections.includes(id) && `${id} ${label}`.toLowerCase().includes(widgetSearch.toLowerCase())).map(([id, label]) => <button type="button" key={id} draggable={online && phoneDashboardSettingsLoaded && phoneDashboardSettingsAvailable} onDragStart={(event) => { event.dataTransfer.setData('text/plain', id); event.dataTransfer.effectAllowed = 'copy'; }} onClick={() => { setSelectedPhoneWidgetId(id); updateMobileLayout((page) => ({ ...page, order: [...(page[`${designOrientation}_order`] || page.order), id], visible: [...page.visible, id] })); }} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable} aria-label={`Add ${label} widget`}><Plus className="h-3.5 w-3.5" /><span>{label}</span></button>)}</div>{MOBILE_SECTIONS.every(([id]) => mobileSections.includes(id)) && <p className="phone-widget-catalog-empty">All widgets are on this page.</p>}</section>
+                {selectedPhoneWidget && (() => {
+                  const id = selectedPhoneWidget;
+                  const label = MOBILE_SECTIONS.find(([sectionId]) => sectionId === id)?.[1] || id;
+                  const placement = getWidgetPlacement(activePhonePage, id, designOrientation);
+                  const orderIndex = mobileSectionOrder.indexOf(id);
+                  return <section className="phone-editor-inspector-card phone-editor-widget-settings" data-phone-widget-editor={id}><div><span className="phone-editor-eyebrow">WIDGET SETTINGS</span><h2>{label}</h2></div><label className="phone-editor-option"><span>Show on phone</span><input type="checkbox" checked={mobileSections.includes(id)} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable} onChange={() => updateMobileLayout((page) => ({ ...page, visible: page.visible.includes(id) ? (page.visible.length > 1 ? page.visible.filter((item) => item !== id) : page.visible) : [...page.visible, id] }))} /></label>{['obs', 'home_assistant', 'mqtt', 'custom_actions', 'discord'].includes(id) && <label className="phone-editor-option"><span>Allow phone controls</span><input type="checkbox" checked={activePhonePage.placements?.[id]?.allow_control === true} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable} onChange={(event) => updateMobileLayout((page) => ({ ...page, placements: { ...page.placements, [id]: { ...(page.placements?.[id] || DEFAULT_WIDGET_SIZE[id]), allow_control: event.target.checked } } }))} /></label>}<div className="phone-editor-size-row"><label>Width<select value={placement.w} onChange={(event) => updateMobileLayout((page) => updateWidgetPlacement(page, id, designOrientation, { w: Number(event.target.value) }))} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}><option value={12}>Full width</option><option value={8}>Two thirds</option><option value={6}>Half width</option><option value={4}>One third</option><option value={3}>Quarter width</option></select></label><label>Height<select value={placement.h} onChange={(event) => updateMobileLayout((page) => updateWidgetPlacement(page, id, designOrientation, { h: Number(event.target.value) }))} disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable}><option value={1}>1 row</option><option value={2}>2 rows</option><option value={3}>3 rows</option><option value={4}>4 rows</option><option value={5}>5 rows</option><option value={6}>6 rows</option></select></label></div><div className="phone-editor-widget-actions"><button type="button" disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || orderIndex <= 0} onClick={() => updateMobileLayout((page) => { const key = `${designOrientation}_order`; const order = [...(page[key] || page.order)]; [order[orderIndex - 1], order[orderIndex]] = [order[orderIndex], order[orderIndex - 1]]; return { ...page, order, [key]: order }; })}>Move earlier</button><button type="button" disabled={!online || !phoneDashboardSettingsLoaded || !phoneDashboardSettingsAvailable || orderIndex < 0 || orderIndex >= mobileSectionOrder.length - 1} onClick={() => updateMobileLayout((page) => { const key = `${designOrientation}_order`; const order = [...(page[key] || page.order)]; [order[orderIndex], order[orderIndex + 1]] = [order[orderIndex + 1], order[orderIndex]]; return { ...page, order, [key]: order }; })}>Move later</button></div></section>;
+                })()}
+              </aside>
             </div>            <details className="phone-integration-accordion" open={phoneIntegrationsOpen} onToggle={(event) => {
               const open = event.currentTarget.open;
               setPhoneIntegrationsOpen(open);
