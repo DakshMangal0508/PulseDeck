@@ -1,12 +1,10 @@
 <div align="center">
 
-<img src="mobile/assets/pulsedeck-icon.png" alt="PulseDeck icon" width="88" />
+<img src="assets/pulsedeck-banner.png" alt="PulseDeck — Windows Deck Editor and Landscape Phone Control Surface" width="100%" />
 
-# PULSEDECK
+<br />
 
-**A Windows deck editor paired with a landscape phone control surface.**
-
-Configure workspaces, pages, widget layouts, and launchers on your PC — then control media, volume, shortcuts, apps, OBS, Home Assistant, MQTT, and Discord straight from your phone.
+<p>Configure workspaces, pages, widget layouts, and launchers on your PC — then control media, volume, shortcuts, apps, OBS, Home Assistant, MQTT, and Discord straight from your phone.</p>
 
 <p>
   <img alt="Version" src="https://img.shields.io/badge/version-0.1.20-a98bcf?style=for-the-badge&labelColor=18181f" />
